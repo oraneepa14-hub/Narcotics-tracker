@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>รายงาน บ.ย.ส.2/ว.จ.2 - จ1 — บัญชีจำหน่ายยาเสพติด/วัตถุออกฤทธิ์ประเภท 2</title>
+<link rel="icon" type="image/png" href="logo.png" />
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<!-- xlsx-js-style = SheetJS + รองรับเส้นขอบ/ฟอนต์/การจัดวาง (ใช้ global ชื่อ XLSX เหมือนเดิม) -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap');
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; overflow-x: hidden; font-size: 16px; }
+  body { zoom: 0.92; }
+  @media (max-width: 900px) { body { zoom: 1; } }
+  body { font-family: 'Sarabun', 'Noto Sans Thai', sans-serif; background: #F8FAFC; color: #1f2937; }
+  .app { width: 100%; padding: 28px clamp(16px, 3vw, 56px) 48px; }
+  .card { background: #fff; border-radius: 16px; padding: 18px 22px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(16,42,67,0.05), 0 8px 24px rgba(16,42,67,0.06); border: 1px solid rgba(16,42,67,0.04); }
+  h1 { font-size: 1.25rem; color: #102a43; margin: 0 0 4px; }
+  h2 { font-size: 1rem; color: #102a43; margin: 0 0 8px; }
+  .sub { color: #829ab1; font-size: 0.87rem; margin-bottom: 12px; line-height: 1.6; }
+  label { display: block; font-size: 0.85rem; color: #486581; margin: 8px 0 4px; font-weight: 500; }
+  select, input, textarea { padding: 9px 11px; border: 1.5px solid #e2e8f0; border-radius: 10px; font-size: 0.95rem; font-family: inherit; width: 100%; background: #fff; }
+  select:focus, input:focus { outline: none; border-color: #0EA5E9; box-shadow: 0 0 0 3px rgba(14,165,233,0.14); }
+  button { padding: 10px 16px; background: #0EA5E9; color: #fff; border: none; border-radius: 10px; font-size: 0.93rem; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 0.2s, box-shadow 0.2s; }
+  button:hover:not(:disabled) { background: #0284C7; box-shadow: 0 6px 16px rgba(14,165,233,0.28); }
+  button.secondary { background: #eef4f8; color: #102a43; }
+  button.secondary:hover:not(:disabled) { background: #dbeefb; box-shadow: none; }
+  button.ghost { background: transparent; color: #0284C7; padding: 4px 8px; font-weight: 500; }
+  button:disabled { background: #cbd5e1; color: #fff; cursor: not-allowed; }
+  .row { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px; align-items: end; }
+  @media (max-width: 800px) { .row { grid-template-columns: 1fr 1fr; } }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .status { margin-top: 10px; padding: 10px 14px; border-radius: 12px; font-size: 0.88rem; line-height: 1.6; }
+  .ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+  .err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+  .warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+  .info { background: #f0f9ff; color: #075985; border: 1px solid #bae6fd; }
+  .spinner { width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(14,165,233,0.25); border-top-color: #0EA5E9; animation: spin 0.7s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-row { display: inline-flex; align-items: center; gap: 8px; color: #0284C7; font-size: 0.88rem; }
+  .check-label { display: inline-flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; color: #334e68; font-size: 0.88rem; }
+  .check-label input { width: auto; }
+  .report-block { margin-bottom: 22px; }
+  .report-notes { margin-bottom: 8px; display: grid; gap: 6px; }
+  .report-notes .status { margin-top: 0; }
+  .opening-edit { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .opening-edit input { width: 110px; padding: 5px 8px; }
+
+  /* ---------- แบบฟอร์ม (หน้าตาตามแบบ บ.ย.ส.2/ว.จ.2-จ1) ---------- */
+  .form-scroll { overflow-x: auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; }
+  .form-page { min-width: 1060px; font-family: 'Sarabun', sans-serif; color: #000; font-size: 13.5px; }
+  .f-code { font-weight: 600; margin-bottom: 6px; }
+  .f-title { text-align: center; font-weight: 700; font-size: 16px; line-height: 1.7; }
+  .f-month { text-align: center; font-weight: 600; font-size: 14.5px; margin-bottom: 10px; }
+  .f-line { display: flex; align-items: flex-end; gap: 6px; margin: 6px 0; flex-wrap: nowrap; }
+  .fill { display: inline-block; border-bottom: 1px dotted #000; padding: 0 8px; min-width: 80px; text-align: center; font-weight: 600; color: #0b3a63; }
+  .fill.grow { flex: 1; text-align: left; }
+  .box { display: inline-flex; width: 15px; height: 15px; border: 1.5px solid #000; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; line-height: 1; margin: 0 4px 0 24px; vertical-align: -2px; }
+  .f-table { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout: fixed; }
+  .f-table th, .f-table td { border: 1px solid #000; padding: 4px 5px; vertical-align: top; word-wrap: break-word; }
+  .f-table th { font-weight: 600; text-align: center; vertical-align: middle; font-size: 13px; line-height: 1.5; }
+  .f-table td.n { text-align: right; white-space: nowrap; }
+  .f-table td.c { text-align: center; }
+  .f-table tr.filler td { height: 26px; }
+  .f-table s { text-decoration-thickness: 1.5px; }
+  .f-sign { margin: 34px 0 0 44%; line-height: 2; white-space: nowrap; }
+  .f-remark { margin-top: 26px; line-height: 1.8; }
+  .cell-input { width: 100%; resize: none; line-height: 1.4; font-family: inherit; display: block; border: none; border-bottom: 1px dashed #93c5fd; border-radius: 0; padding: 2px 2px; font-size: 13px; background: #f8fbff; }
+  .cell-input:focus { box-shadow: none; border-bottom: 1.5px solid #0EA5E9; background: #eef7ff; }
+  .cell-input.dirty { background: #fff7e6; }
+  .hint { font-size: 11px; color: #64748b; margin-top: 2px; }
+  .missing { color: #b45309; }
+  .print-only { display: none; }
+
+  @media print {
+    @page { size: A4 landscape; margin: 8mm; }
+    body { zoom: 1 !important; background: #fff; }
+    #narcoticsTopbar, .no-print { display: none !important; }
+    .app { padding: 0; }
+    .card.forms-card { box-shadow: none; border: none; padding: 0; margin: 0; }
+    .form-scroll { border: none; padding: 0; overflow: visible; border-radius: 0; }
+    .form-page { min-width: 0; font-size: 12px; }
+    .report-block { margin: 0; page-break-after: always; break-after: page; }
+    .f-sign { margin-top: 16px; line-height: 1.7; page-break-inside: avoid; break-inside: avoid; }
+    .f-remark { margin-top: 8px; line-height: 1.6; page-break-inside: avoid; }
+    .f-table th, .f-table td { padding: 3px 4px; }
+    .report-block:last-child { page-break-after: auto; break-after: auto; }
+    .f-table thead { display: table-header-group; }
+    .f-table tr { page-break-inside: avoid; }
+    .screen-only { display: none !important; }
+    .print-only { display: inline; }
+    .fill { color: #000; }
+  }
+</style>
+<script>
+(function() {
+  var REQUIRED_ROLES = ["admin"];
+  var session = null;
+  try { session = JSON.parse(localStorage.getItem("narcoticsSession")); } catch (e) {}
+  var now = new Date();
+  if (!session || !session.token || !session.expiresAt || new Date(session.expiresAt) < now) {
+    localStorage.removeItem("narcoticsSession");
+    window.location.href = "index.html";
+  } else if (REQUIRED_ROLES.indexOf(session.role) === -1) {
+    window.location.href = "index.html";
+  } else {
+    window.NARCOTICS_SESSION = session;
+  }
+})();
+</script>
+</head>
+<body>
+<div id="narcoticsTopbar" style="display:flex;align-items:center;justify-content:flex-end;gap:12px;background:#102a43;padding:9px 22px;width:100%;box-sizing:border-box;font-family:'Sarabun','Noto Sans Thai',sans-serif;font-size:0.85rem;color:#cbd5e1;border-bottom:1px solid #1c3a54;">
+  <a href="index.html" style="color:#ffffff;text-decoration:none;font-weight:600;margin-right:auto;">&larr; กลับหน้าหลัก</a>
+  <span>เข้าสู่ระบบในนาม <b id="narcoticsUserName" style="color:#ffffff;"></b></span>
+  <span id="narcoticsUserRole" style="background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.2);padding:2px 10px;border-radius:6px;font-size:0.78rem;"></span>
+  <button onclick="narcoticsLogout()" style="background:transparent;color:#fca5a5;border:1px solid rgba(252,165,165,0.4);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:0.8rem;">ออกจากระบบ</button>
+</div>
+<script>
+  (function() {
+    var s = window.NARCOTICS_SESSION;
+    if (!s) return;
+    document.getElementById("narcoticsUserName").textContent = s.displayName || s.username;
+    document.getElementById("narcoticsUserRole").textContent = s.role === "admin" ? "ผู้ดูแลระบบ" : "ผู้ปฏิบัติงาน";
+  })();
+  function narcoticsLogout() {
+    var s = window.NARCOTICS_SESSION;
+    localStorage.removeItem("narcoticsSession");
+    if (s && s.token && typeof API_URL !== "undefined") {
+      fetch(API_URL, { method: "POST", body: JSON.stringify({ action: "logout", token: s.token }) }).catch(function(){});
+    }
+    window.location.href = "index.html";
+  }
+</script>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useMemo } = React;
+
+// URL ของ Apps Script Web App
+const API_URL = "https://script.google.com/macros/s/AKfycbxpNAS-o0fcxYeCorsy6vRI6XkfFeWOEfBLRZ2VbMcHANn2ijkKWhNa92EwCp5aotv5jw/exec";
+const TOKEN = () => (window.NARCOTICS_SESSION || {}).token;
+
+const THAI_MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
+  "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+const THAI_MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const POINT_LABEL = { main_warehouse: "คลังยาใหญ่", sub_warehouse: "คลังยาย่อย", er_cabinet: "ตู้ ER" };
+
+const fmt = (n) => (n === "" || n === null || n === undefined) ? "" : Number(n).toLocaleString();
+const byItemCode = (a, b) => {
+  const na = Number(a.itemCode), nb = Number(b.itemCode);
+  if (!isNaN(na) && !isNaN(nb)) return na - nb;
+  return String(a.itemCode).localeCompare(String(b.itemCode));
+};
+
+/* ---------- ค่าที่ใช้จริงของแต่ละรายงาน = ข้อมูลจากระบบ + สิ่งที่แก้ไขบนหน้าจอ (ยังไม่บันทึก) ---------- */
+function resolveReport(rep, edits, useHnFallback) {
+  const openEdit = edits[rep.openingRefId] && edits[rep.openingRefId].openingQty;
+  let opening = rep.opening;
+  let openingSource = rep.openingSource;
+  if (openEdit !== undefined) {
+    if (openEdit === "") { opening = rep.openingAuto; openingSource = rep.openingAutoSource; }
+    else if (!isNaN(Number(openEdit))) { opening = Number(openEdit); openingSource = "manual"; }
+  }
+  const val = (r, f) => (edits[r.refId] && edits[r.refId][f] !== undefined) ? edits[r.refId][f] : r[f];
+  let balance = opening;
+  const rows = rep.rows.map(r => {
+    balance += (Number(r.qtyIn) || 0) - (Number(r.qtyOut) || 0);
+    const idNo = val(r, "recipientIdNo");
+    return {
+      ...r,
+      balance,
+      tradeName: val(r, "tradeName"),
+      source: val(r, "source"),
+      recipientName: val(r, "recipientName"),
+      recipientIdNo: idNo,
+      // แบบที่ 2: ยังไม่ได้กรอกเลขบัตรฯ -> แสดง HN แทนไว้ก่อน (เฉพาะรายการเบิกให้ผู้ป่วย)
+      idDisplay: idNo || (r.kind === "patient" && useHnFallback && r.patientHN ? `HN ${r.patientHN}` : ""),
+      missingRecipient: r.kind === "patient" && (!val(r, "recipientName") || !idNo)
+    };
+  });
+  const firstTrade = rows.find(r => r.tradeName);
+  return { ...rep, opening, openingSource, rows, closing: balance, tradeNameEff: (firstTrade && firstTrade.tradeName) || rep.tradeName || "" };
+}
+
+/* ---------- เครื่องหมายขีดฆ่า ตามหมายเหตุ (๒) ให้ขีดฆ่าข้อความที่ไม่ต้องการออก ---------- */
+const S = ({ on, children }) => on ? <s>{children}</s> : <>{children}</>;
+const Box = ({ checked }) => <span className="box">{checked ? "✓" : ""}</span>;
+
+function EditableCell({ value, dirty, onChange, placeholder, printValue }) {
+  return (
+    <>
+      <textarea className={`cell-input screen-only ${dirty ? "dirty" : ""}`} rows={Math.min(3, Math.max(1, Math.ceil(String(value || placeholder || "").length / 18)))}
+        value={value || ""} placeholder={placeholder} onChange={e => onChange(e.target.value)} />
+      <span className="print-only">{printValue !== undefined ? printValue : value}</span>
+    </>
+  );
+}
+
+function FormSheet({ meta, rep, edits, setEdit }) {
+  const isNar = rep.drugType === "narcotic_2";
+  const isPsy = rep.drugType === "psychotropic_2";
+  const anyType = isNar || isPsy;
+  const [, mm] = meta.yearMonth.split("-");
+  const firstDate = `1 ${THAI_MONTHS_SHORT[Number(mm) - 1]} ${String(meta.yearBE % 100).padStart(2, "0")}`;
+  const isDirty = (refId, f) => edits[refId] && edits[refId][f] !== undefined;
+  const fillerCount = Math.max(0, 5 - rep.rows.length - 1);
+  const unit = rep.unit ? ` ${rep.unit}` : "";
+
+  return (
+    <div className="form-page">
+      <div className="f-code">แบบ บ.ย.ส. ๒/ว.จ. ๒ - จ๑</div>
+      <div className="f-title">บัญชีจำหน่ายยาเสพติดให้โทษในประเภท ๒ หรือวัตถุออกฤทธิ์ในประเภท ๒</div>
+      <div className="f-title">กรณีการรักษาหรือป้องกันโรคให้แก่ผู้ป่วยหรือสัตว์ป่วยในทางการแพทย์</div>
+      <div className="f-month">ประจำเดือน <span className="fill" style={{minWidth: "150px"}}>{meta.monthNameTh}</span> พ.ศ. <span className="fill">{meta.yearBE}</span></div>
+
+      <div className="f-line">
+        <b>ชนิด</b>&nbsp;(เลือกได้หนึ่งชนิด)
+        <Box checked={isNar} /> ยาเสพติดให้โทษในประเภท ๒
+        <Box checked={isPsy} /> วัตถุออกฤทธิ์ในประเภท ๒
+      </div>
+      <div className="f-line">
+        <b>ชื่อผู้รับอนุญาต</b><span className="fill grow">{meta.settings.ys2_licensee_name}</span>
+        <span style={{whiteSpace: "nowrap"}}>ใบอนุญาตเลขที่</span><span className="fill" style={{minWidth: "260px"}}>{meta.settings.ys2_license_no}</span>
+      </div>
+
+      <table className="f-table">
+        <colgroup>
+          <col style={{width: "7%"}} /><col style={{width: "14%"}} /><col style={{width: "9%"}} /><col style={{width: "8%"}} />
+          <col style={{width: "8%"}} /><col style={{width: "14%"}} /><col style={{width: "15%"}} />
+          <col style={{width: "6.25%"}} /><col style={{width: "6.25%"}} /><col style={{width: "6.25%"}} /><col style={{width: "6.25%"}} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th rowSpan={2}>วัน เดือน ปี</th>
+            <th rowSpan={2}>ชื่อและความแรงของ <S on={isPsy}>ยาเสพติดให้โทษในประเภท ๒</S> <S on={anyType}>หรือ</S><S on={isNar}>วัตถุออกฤทธิ์ในประเภท ๒</S></th>
+            <th rowSpan={2}>ชื่อการค้า</th>
+            <th rowSpan={2}>เลขที่/รุ่นที่/ ครั้งที่ผลิต</th>
+            <th rowSpan={2}>ได้มาจาก</th>
+            <th colSpan={2}>จำหน่ายให้</th>
+            <th colSpan={4}>จำนวน<S on={isPsy}>ยาเสพติดให้โทษในประเภท ๒</S> <S on={anyType}>หรือ</S> <S on={isNar}>วัตถุออกฤทธิ์ในประเภท ๒</S>*</th>
+          </tr>
+          <tr>
+            <th>ชื่อ-นามสกุล ผู้รับยา</th>
+            <th>เลขที่บัตรประจำตัวประชาชน/ หนังสือเดินทาง/บัตรประจำตัวอื่น ที่ทางราชการออกให้</th>
+            <th>ยอดยกมา</th><th>รับ</th><th>จ่าย</th><th>คงเหลือ</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{firstDate}</td>
+            <td>{rep.itemName}</td>
+            <td>{rep.tradeNameEff}</td>
+            <td></td><td></td><td></td><td></td>
+            <td className="n">{fmt(rep.opening)}{unit}</td>
+            <td></td><td></td>
+            <td className="n">{fmt(rep.opening)}{unit}</td>
+          </tr>
+          {rep.rows.map((r, i) => (
+            <tr key={`${r.refId}-${i}`}>
+              <td>{r.date}</td>
+              <td></td>
+              <td>
+                {r.kind === "receive"
+                  ? <EditableCell value={r.tradeName} dirty={isDirty(r.refId, "tradeName")} placeholder="ชื่อการค้า" onChange={v => setEdit(r.refId, "tradeName", v)} />
+                  : null}
+              </td>
+              <td>{r.lot}</td>
+              <td>
+                {r.kind === "receive"
+                  ? <EditableCell value={r.source} dirty={isDirty(r.refId, "source")} placeholder="ได้มาจาก" onChange={v => setEdit(r.refId, "source", v)} />
+                  : null}
+              </td>
+              <td>
+                {r.kind !== "receive" && (
+                  <>
+                    <EditableCell value={r.recipientName} dirty={isDirty(r.refId, "recipientName")} placeholder={r.kind === "patient" ? "ชื่อ-นามสกุล" : ""} onChange={v => setEdit(r.refId, "recipientName", v)} />
+                    {r.kind === "patient" && (
+                      <div className="hint screen-only">
+                        HN {r.patientHN || "-"} · {r.patientType} · {POINT_LABEL[r.storagePoint] || r.storagePoint}
+                        {r.missingRecipient && <span className="missing"> · ยังกรอกไม่ครบ</span>}
+                      </div>
+                    )}
+                    {r.kind === "stock_out" && <div className="hint screen-only">{r.reasonLabel} · {POINT_LABEL[r.storagePoint] || r.storagePoint}</div>}
+                  </>
+                )}
+              </td>
+              <td>
+                {r.kind !== "receive" && (
+                  <EditableCell
+                    value={r.recipientIdNo}
+                    dirty={isDirty(r.refId, "recipientIdNo")}
+                    placeholder={r.kind === "patient" ? (r.idDisplay ? `${r.idDisplay} (ใช้แทนชั่วคราว)` : "เลขบัตรประชาชน") : ""}
+                    printValue={r.idDisplay}
+                    onChange={v => setEdit(r.refId, "recipientIdNo", v.replace(/[^\d\-A-Za-z฀-๿ .\/]/g, ""))}
+                  />
+                )}
+              </td>
+              <td></td>
+              <td className="n">{fmt(r.qtyIn)}</td>
+              <td className="n">{fmt(r.qtyOut)}</td>
+              <td className="n">{fmt(r.balance)}</td>
+            </tr>
+          ))}
+          {Array.from({ length: fillerCount }).map((_, i) => (
+            <tr className="filler" key={`f${i}`}>{Array.from({ length: 11 }).map((__, j) => <td key={j}></td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="f-sign">
+        <div>(ลายมือชื่อ) ...................................................................... (ผู้รับอนุญาต/ผู้ดำเนินการในใบอนุญาต)</div>
+        <div style={{paddingLeft: "60px"}}>( {meta.settings.ys2_signer_name || "......................................................"} )</div>
+      </div>
+
+      <div className="f-remark">
+        <b>หมายเหตุ :</b>
+        <div style={{paddingLeft: "28px"}}>(๑) *ระบุหน่วยเป็นหน่วยย่อย เช่น ขวด กล่อง ampule vial เม็ด แคปซูล แผ่น ฯลฯ</div>
+        <div style={{paddingLeft: "28px"}}>(๒) ให้ขีดฆ่าข้อความที่ไม่ต้องการออก</div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Export Excel: 1 ชีตต่อ 1 รายการยา จัดหน้าตามแบบฟอร์ม ---------- */
+function buildYS2Sheet(meta, rep) {
+  const isNar = rep.drugType === "narcotic_2";
+  const isPsy = rep.drugType === "psychotropic_2";
+  const typeText = isNar ? "ยาเสพติดให้โทษในประเภท 2" : isPsy ? "วัตถุออกฤทธิ์ในประเภท 2" : "ยาเสพติดให้โทษในประเภท 2 หรือวัตถุออกฤทธิ์ในประเภท 2";
+  const [, mm] = meta.yearMonth.split("-");
+  const firstDate = `1 ${THAI_MONTHS_SHORT[Number(mm) - 1]} ${String(meta.yearBE % 100).padStart(2, "0")}`;
+  const unit = rep.unit ? ` ${rep.unit}` : "";
+  const NCOL = 11;
+
+  const aoa = [];
+  const merges = [];
+  const R = (cells) => { const row = Array(NCOL).fill(""); cells.forEach((v, i) => { if (v !== undefined) row[i] = v; }); aoa.push(row); return aoa.length - 1; };
+  const M = (r1, c1, r2, c2) => merges.push({ s: { r: r1, c: c1 }, e: { r: r2, c: c2 } });
+
+  const rCode = R(["แบบ บ.ย.ส.2/ว.จ.2 - จ1"]);
+  const rT1 = R(["บัญชีจำหน่ายยาเสพติดให้โทษในประเภท 2 หรือวัตถุออกฤทธิ์ในประเภท 2"]); M(rT1, 0, rT1, NCOL - 1);
+  const rT2 = R(["กรณีการรักษาหรือป้องกันโรคให้แก่ผู้ป่วยหรือสัตว์ป่วยในทางการแพทย์"]); M(rT2, 0, rT2, NCOL - 1);
+  const rMon = R([`ประจำเดือน ${meta.monthNameTh}  พ.ศ. ${meta.yearBE}`]); M(rMon, 0, rMon, NCOL - 1);
+  const rType = R([`ชนิด (เลือกได้หนึ่งชนิด)      ${isNar ? "☑" : "☐"} ยาเสพติดให้โทษในประเภท 2          ${isPsy ? "☑" : "☐"} วัตถุออกฤทธิ์ในประเภท 2`]); M(rType, 0, rType, NCOL - 1);
+  const rLic = R([`ชื่อผู้รับอนุญาต  ${meta.settings.ys2_licensee_name}`, , , , , , , `ใบอนุญาตเลขที่  ${meta.settings.ys2_license_no}`]);
+  M(rLic, 0, rLic, 6); M(rLic, 7, rLic, NCOL - 1);
+  const h1 = R(["วัน เดือน ปี", `ชื่อและความแรงของ${typeText}`, "ชื่อการค้า", "เลขที่/รุ่นที่/ครั้งที่ผลิต", "ได้มาจาก", "จำหน่ายให้", "", `จำนวน${typeText}*`]);
+  const h2 = R([, , , , , "ชื่อ-นามสกุล ผู้รับยา", "เลขที่บัตรประจำตัวประชาชน/หนังสือเดินทาง/บัตรประจำตัวอื่นที่ทางราชการออกให้", "ยอดยกมา", "รับ", "จ่าย", "คงเหลือ"]);
+  [0, 1, 2, 3, 4].forEach(c => M(h1, c, h2, c));
+  M(h1, 5, h1, 6); M(h1, 7, h1, 10);
+
+  const dataStart = aoa.length;
+  R([firstDate, rep.itemName, rep.tradeNameEff, "", "", "", "", `${rep.opening}${unit}`, "", "", `${rep.opening}${unit}`]);
+  rep.rows.forEach(r => {
+    R([
+      r.date, "", r.kind === "receive" ? r.tradeName : "", r.lot, r.kind === "receive" ? r.source : "",
+      r.kind === "receive" ? "" : (r.recipientName || ""), r.kind === "receive" ? "" : (r.idDisplay || ""),
+      "", r.qtyIn === "" ? "" : Number(r.qtyIn), r.qtyOut === "" ? "" : Number(r.qtyOut), Number(r.balance)
+    ]);
+  });
+  for (let i = rep.rows.length + 1; i < 5; i++) R([]);
+  const dataEnd = aoa.length - 1;
+
+  R([]);
+  const rSign = R([, , , , , "(ลายมือชื่อ) ............................................................ (ผู้รับอนุญาต/ผู้ดำเนินการในใบอนุญาต)"]); M(rSign, 5, rSign, NCOL - 1);
+  const rSigner = R([, , , , , `( ${meta.settings.ys2_signer_name || "................................................"} )`]); M(rSigner, 5, rSigner, NCOL - 1);
+  R([]);
+  const rRem = R(["หมายเหตุ :"]);
+  const rRem1 = R(["     (1) *ระบุหน่วยเป็นหน่วยย่อย เช่น ขวด กล่อง ampule vial เม็ด แคปซูล แผ่น ฯลฯ"]); M(rRem1, 0, rRem1, NCOL - 1);
+  const rRem2 = R(["     (2) ให้ขีดฆ่าข้อความที่ไม่ต้องการออก"]); M(rRem2, 0, rRem2, NCOL - 1);
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!merges"] = merges;
+  ws["!cols"] = [11, 22, 16, 13, 14, 22, 24, 10, 9, 9, 10].map(w => ({ wch: w }));
+  const font = (extra) => ({ name: "TH SarabunPSK", sz: 14, ...extra });
+  const thin = { style: "thin", color: { rgb: "000000" } };
+  const border = { top: thin, bottom: thin, left: thin, right: thin };
+
+  const range = XLSX.utils.decode_range(ws["!ref"]);
+  for (let r = range.s.r; r <= range.e.r; r++) {
+    for (let c = 0; c < NCOL; c++) {
+      const addr = XLSX.utils.encode_cell({ r, c });
+      if (!ws[addr]) ws[addr] = { t: "s", v: "" };
+      let s = { font: font(), alignment: { vertical: "top", wrapText: true } };
+      if (r === rCode) s.font = font({ bold: true });
+      if (r === rT1 || r === rT2) s = { font: font({ bold: true, sz: 16 }), alignment: { horizontal: "center" } };
+      if (r === rMon) s = { font: font({ bold: true }), alignment: { horizontal: "center" } };
+      if (r === rRem) s.font = font({ bold: true });
+      if (r === h1 || r === h2) s = { font: font({ bold: true }), alignment: { horizontal: "center", vertical: "center", wrapText: true }, border };
+      if (r >= dataStart && r <= dataEnd) {
+        s.border = border;
+        if (c >= 7) s.alignment = { horizontal: "right", vertical: "top" };
+      }
+      ws[addr].s = s;
+    }
+  }
+  ws["!rows"] = aoa.map((_, r) => (r === h2 ? { hpt: 60 } : r === h1 ? { hpt: 24 } : r === rT1 || r === rT2 ? { hpt: 24 } : undefined));
+  return ws;
+}
+
+function exportYS2Excel(meta, reports) {
+  const wb = XLSX.utils.book_new();
+  const used = {};
+  reports.forEach(rep => {
+    let name = `${rep.itemCode} ${rep.itemName || ""}`.replace(/[\\\/\?\*\[\]:]/g, " ").slice(0, 28).trim() || String(rep.itemCode);
+    let finalName = name, k = 2;
+    while (used[finalName]) finalName = `${name.slice(0, 25)} (${k++})`;
+    used[finalName] = true;
+    XLSX.utils.book_append_sheet(wb, buildYS2Sheet(meta, rep), finalName);
+  });
+  const suffix = reports.length === 1 ? reports[0].itemCode : "ทุกรายการ";
+  XLSX.writeFile(wb, `บยส2-วจ2-จ1_${meta.yearMonth}_${suffix}.xlsx`);
+}
+
+/* ---------- ตั้งค่าข้อมูลผู้รับอนุญาต ---------- */
+function SettingsCard({ settings, onSaved }) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(settings);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState(null);
+  useEffect(() => { setForm(settings); }, [settings]);
+
+  const save = async () => {
+    setSaving(true); setStatus(null);
+    try {
+      const res = await fetch(API_URL, { method: "POST", body: JSON.stringify({ token: TOKEN(), action: "saveReportSettings", settings: form }) });
+      const data = await res.json();
+      if (data.success) { setStatus({ ok: true, msg: "บันทึกการตั้งค่าเรียบร้อยแล้ว" }); onSaved(data.settings); }
+      else setStatus({ ok: false, msg: data.error });
+    } catch (err) { setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message }); }
+    setSaving(false);
+  };
+
+  return (
+    <div className="card no-print">
+      <div style={{display: "flex", alignItems: "center", gap: "10px"}}>
+        <h2 style={{margin: 0}}>ข้อมูลผู้รับอนุญาต (ใช้กับทุกรายงาน)</h2>
+        <button className="ghost" style={{marginLeft: "auto"}} onClick={() => setOpen(o => !o)}>{open ? "ซ่อน" : "แก้ไข"}</button>
+      </div>
+      {!open && settings && (
+        <div className="sub" style={{margin: "6px 0 0"}}>
+          ชื่อผู้รับอนุญาต: <b>{settings.ys2_licensee_name}</b> · ใบอนุญาตเลขที่: <b>{settings.ys2_license_no}</b> · ผู้ลงนาม: <b>{settings.ys2_signer_name}</b>
+        </div>
+      )}
+      {open && form && (
+        <div>
+          <div style={{display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "10px"}}>
+            <div><label>ชื่อผู้รับอนุญาต</label><input value={form.ys2_licensee_name || ""} onChange={e => setForm({ ...form, ys2_licensee_name: e.target.value })} /></div>
+            <div><label>ใบอนุญาตเลขที่</label><input value={form.ys2_license_no || ""} onChange={e => setForm({ ...form, ys2_license_no: e.target.value })} /></div>
+            <div><label>ชื่อในวงเล็บใต้ลายมือชื่อ</label><input value={form.ys2_signer_name || ""} onChange={e => setForm({ ...form, ys2_signer_name: e.target.value })} /></div>
+          </div>
+          <button style={{marginTop: "12px"}} disabled={saving} onClick={save}>{saving ? "กำลังบันทึก..." : "บันทึกการตั้งค่า"}</button>
+          {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function App() {
+  const now = new Date();
+  const [drugList, setDrugList] = useState(null);
+  const [itemCode, setItemCode] = useState("");
+  const [month, setMonth] = useState(now.getMonth() + 1);
+  const [yearBE, setYearBE] = useState(now.getFullYear() + 543);
+  const [data, setData] = useState(null); // ผลจาก getYS2Report
+  const [settings, setSettings] = useState(null);
+  const [edits, setEdits] = useState({});
+  const [useHnFallback, setUseHnFallback] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState(null);
+
+  useEffect(() => {
+    fetch(`${API_URL}?action=getDrugMaster&token=${TOKEN()}`)
+      .then(res => res.json()).then(d => setDrugList(d.success ? d.data.slice().sort(byItemCode) : []))
+      .catch(() => setDrugList([]));
+    fetch(`${API_URL}?action=getReportSettings&token=${TOKEN()}`)
+      .then(res => res.json()).then(d => { if (d.success) setSettings(d.data); }).catch(() => {});
+  }, []);
+
+  const dirtyCount = Object.keys(edits).reduce((n, k) => n + Object.keys(edits[k]).length, 0);
+
+  const load = async () => {
+    if (!itemCode) { setStatus({ ok: false, msg: "กรุณาเลือกรายการยา (หรือ ทุกรายการ)" }); return; }
+    if (dirtyCount > 0 && !window.confirm("มีข้อมูลที่แก้ไขแต่ยังไม่ได้บันทึก ต้องการโหลดรายงานใหม่และทิ้งการแก้ไขนั้นใช่ไหม?")) return;
+    setLoading(true); setStatus(null);
+    try {
+      const params = new URLSearchParams({ action: "getYS2Report", itemCode, year: String(yearBE - 543), month: String(month), token: TOKEN() });
+      const res = await fetch(`${API_URL}?${params.toString()}`);
+      const d = await res.json();
+      if (d.success) {
+        setData(d.data); setSettings(d.data.settings); setEdits({});
+        if (d.data.reports.length === 0) setStatus({ ok: true, msg: "ไม่มีรายการยาที่มียอดคงเหลือหรือมีการรับ/จ่ายในเดือนนี้" });
+      } else setStatus({ ok: false, msg: d.error });
+    } catch (err) { setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message }); }
+    setLoading(false);
+  };
+
+  const setEdit = (refId, field, value) => setEdits(prev => ({ ...prev, [refId]: { ...(prev[refId] || {}), [field]: value } }));
+  const clearEdit = (refId, field) => setEdits(prev => {
+    const next = { ...prev, [refId]: { ...(prev[refId] || {}) } };
+    delete next[refId][field];
+    if (Object.keys(next[refId]).length === 0) delete next[refId];
+    return next;
+  });
+
+  const save = async () => {
+    const entries = Object.keys(edits).map(refId => ({ refId, ...edits[refId] }));
+    if (entries.length === 0) return true;
+    setSaving(true); setStatus(null);
+    try {
+      const res = await fetch(API_URL, { method: "POST", body: JSON.stringify({ token: TOKEN(), action: "saveYS2Entries", entries, updatedBy: (window.NARCOTICS_SESSION || {}).displayName }) });
+      const d = await res.json();
+      if (!d.success) { setStatus({ ok: false, msg: d.error }); setSaving(false); return false; }
+      // นำค่าที่บันทึกแล้วรวมเข้ากับข้อมูลรายงานบนหน้าจอ (ไม่ต้องโหลดใหม่ทั้งหมด)
+      setData(prev => ({
+        ...prev,
+        reports: prev.reports.map(rep => {
+          const oe = edits[rep.openingRefId];
+          let next = { ...rep };
+          if (oe && oe.openingQty !== undefined) {
+            next.opening = oe.openingQty === "" ? rep.openingAuto : Number(oe.openingQty);
+            next.openingSource = oe.openingQty === "" ? rep.openingAutoSource : "manual";
+          }
+          next.rows = rep.rows.map(r => edits[r.refId] ? { ...r, ...edits[r.refId] } : r);
+          return next;
+        })
+      }));
+      setEdits({});
+      setStatus({ ok: true, msg: `บันทึกข้อมูลเรียบร้อย ${d.saved} รายการ` });
+      setSaving(false);
+      return true;
+    } catch (err) { setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message }); setSaving(false); return false; }
+  };
+
+  const resolved = useMemo(() => data ? data.reports.map(rep => resolveReport(rep, edits, useHnFallback)) : [], [data, edits, useHnFallback]);
+  const meta = data ? { ...data, settings: settings || data.settings } : null;
+  const missingTotal = resolved.reduce((n, rep) => n + new Set(rep.rows.filter(r => r.missingRecipient).map(r => r.refId)).size, 0);
+
+  const beforeOutput = async () => {
+    if (dirtyCount > 0) {
+      if (window.confirm(`มีข้อมูลที่แก้ไขแต่ยังไม่บันทึก ${dirtyCount} ช่อง — บันทึกก่อนเลยไหม?\n(กด "ยกเลิก" เพื่อออกรายงานต่อโดยยังไม่บันทึก)`)) {
+        const ok = await save();
+        if (!ok) return false;
+      }
+    }
+    if (missingTotal > 0 && !window.confirm(`ยังมีรายการจ่ายให้ผู้ป่วย ${missingTotal} รายการที่ยังไม่ได้กรอกชื่อ-นามสกุล/เลขบัตรประชาชนครบ\n${useHnFallback ? "ช่องเลขบัตรที่ยังว่างจะแสดงเป็น HN แทน" : "ช่องที่ยังว่างจะเว้นว่างไว้"} — ต้องการออกรายงานต่อใช่ไหม?`)) return false;
+    return true;
+  };
+  const doPrint = async () => { if (await beforeOutput()) setTimeout(() => window.print(), 150); };
+  const doExcel = async () => { if (await beforeOutput()) exportYS2Excel(meta, resolved); };
+
+  const yearOptions = [];
+  for (let y = now.getFullYear() + 543; y >= now.getFullYear() + 543 - 4; y--) yearOptions.push(y);
+
+  return (
+    <div className="app">
+      <div className="card no-print">
+        <h1>รายงาน บ.ย.ส.2/ว.จ.2 - จ1 (รายเดือน แยกรายการยา)</h1>
+        <div className="sub">
+          บัญชีจำหน่ายยาเสพติดให้โทษในประเภท 2 หรือวัตถุออกฤทธิ์ในประเภท 2 — รับ: รับยาเข้าคลังยาใหญ่ · จ่าย: เบิกยาให้ผู้ป่วยเฉพาะราย (คลังยาย่อย/ตู้ ER),
+          ยาหมดอายุ/เสื่อมสภาพที่ส่งทำลาย, ยาสูญเสีย, โรงพยาบาลอื่นยืมยา (รายการที่ยกเลิกแล้วไม่นำมาแสดง)
+        </div>
+        <div className="row">
+          <div>
+            <label>รายการยา</label>
+            <select value={itemCode} onChange={e => setItemCode(e.target.value)}>
+              <option value="">{drugList === null ? "กำลังโหลด..." : "-- เลือกรายการยา --"}</option>
+              <option value="ALL">ทุกรายการ (ที่มียอดคงเหลือหรือมีการเคลื่อนไหวในเดือนนี้)</option>
+              {(drugList || []).map(d => <option key={d.itemCode} value={d.itemCode}>{d.itemCode} — {d.itemName}</option>)}
+            </select>
+          </div>
+          <div>
+            <label>ประจำเดือน</label>
+            <select value={month} onChange={e => setMonth(Number(e.target.value))}>
+              {THAI_MONTHS.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
+            </select>
+          </div>
+          <div>
+            <label>พ.ศ.</label>
+            <select value={yearBE} onChange={e => setYearBE(Number(e.target.value))}>
+              {yearOptions.map(y => <option key={y} value={y}>{y}</option>)}
+            </select>
+          </div>
+          <button disabled={loading} onClick={load}>{loading ? <span className="loading-row" style={{color: "#fff"}}><span className="spinner" style={{borderColor: "rgba(255,255,255,0.4)", borderTopColor: "#fff"}}></span> กำลังโหลด</span> : "ดูรายงาน"}</button>
+        </div>
+        {status && <div className={`status ${status.ok ? "ok" : "err"}`} style={{whiteSpace: "pre-line"}}>{status.msg}</div>}
+      </div>
+
+      <SettingsCard settings={settings} onSaved={setSettings} />
+
+      {data && resolved.length > 0 && (
+        <div className="card no-print" style={{position: "sticky", top: 0, zIndex: 5}}>
+          <div className="toolbar">
+            <label className="check-label" title="แบบที่ 2: พิมพ์/Export ได้ทันที โดยใส่ HN ไว้ในช่องเลขบัตรประชาชนแทน เพื่อนำไปแก้ไขภายหลัง">
+              <input type="checkbox" checked={useHnFallback} onChange={e => setUseHnFallback(e.target.checked)} />
+              ช่องเลขบัตรฯ ที่ยังไม่กรอก ให้ใส่ HN แทน
+            </label>
+            <span style={{fontSize: "0.85rem", color: missingTotal ? "#b45309" : "#047857"}}>
+              {missingTotal ? `⚠ ยังกรอกข้อมูลผู้รับยาไม่ครบ ${missingTotal} รายการ` : "✓ ข้อมูลผู้รับยาครบแล้ว"}
+            </span>
+            <div style={{marginLeft: "auto", display: "flex", gap: "8px", flexWrap: "wrap"}}>
+              <button disabled={saving || dirtyCount === 0} onClick={save}>{saving ? "กำลังบันทึก..." : `บันทึกข้อมูลที่แก้ไข${dirtyCount ? ` (${dirtyCount})` : ""}`}</button>
+              <button className="secondary" onClick={doPrint}>🖨 พิมพ์ / PDF</button>
+              <button className="secondary" onClick={doExcel}>📥 Export Excel</button>
+            </div>
+          </div>
+          <div className="sub" style={{margin: "8px 0 0"}}>
+            กรอกชื่อ-นามสกุลและเลขบัตรประชาชนของผู้รับยาได้ในตารางด้านล่าง (ช่องเส้นประ) แล้วกด "บันทึกข้อมูลที่แก้ไข" — ข้อมูลจะถูกเก็บไว้ ใช้ซ้ำได้ทุกครั้งที่เปิดรายงานนี้
+          </div>
+        </div>
+      )}
+
+      {data && resolved.length > 0 && (
+        <div className="card forms-card">
+          {resolved.map(rep => {
+            const openEdit = edits[rep.openingRefId] && edits[rep.openingRefId].openingQty;
+            const savedManual = (data.reports.find(x => x.itemCode === rep.itemCode) || {}).openingSource === "manual";
+            const resetOpening = () => savedManual ? setEdit(rep.openingRefId, "openingQty", "") : clearEdit(rep.openingRefId, "openingQty");
+            const mismatch = rep.actualClosing !== null && rep.actualClosing !== undefined && Number(rep.actualClosing) !== rep.closing;
+            return (
+              <div className="report-block" key={rep.itemCode}>
+                <div className="report-notes no-print">
+                  <div style={{fontWeight: 700, color: "#102a43"}}>{rep.itemCode} — {rep.itemName}</div>
+                  {!rep.drugType && (
+                    <div className="status err">ยังไม่ได้ระบุประเภทยาของรายการนี้ในฐานข้อมูลยา — ช่อง "ชนิด" จะไม่ถูกติ๊ก กรุณาไปกำหนดที่ <a href="admin-stock.html">ฐานข้อมูลยา (Admin)</a> แท็บ "รายการทั้งหมด / ตรวจประเภทยา"</div>
+                  )}
+                  <div className={`status ${rep.openingSource === "estimated" ? "warn" : "info"}`}>
+                    <span className="opening-edit">
+                      ยอดยกมา:
+                      <input type="number" value={openEdit !== undefined ? openEdit : (savedManual ? String(rep.opening) : "")}
+                        placeholder={String(rep.openingAuto)} onChange={e => setEdit(rep.openingRefId, "openingQty", e.target.value)} />
+                      {rep.unit}
+                      {rep.openingSource === "snapshot" && "— อัตโนมัติจากสแนปช็อตต้นเดือน"}
+                      {rep.openingSource === "estimated" && `— ไม่มีสแนปช็อตต้นเดือน ระบบประมาณจากยอดคงเหลือปัจจุบันย้อนกลับ (${fmt(rep.openingAuto)}) กรุณาตรวจสอบ/กรอกแก้`}
+                      {rep.openingSource === "manual" && `— กรอกเอง (ค่าอัตโนมัติ ${fmt(rep.openingAuto)})`}
+                      {openEdit !== undefined && <b style={{color: "#b45309"}}>(ยังไม่บันทึก)</b>}
+                      {(savedManual || (openEdit !== undefined && openEdit !== "")) && (
+                        <button className="ghost" onClick={resetOpening}>ใช้ค่าอัตโนมัติ</button>
+                      )}
+                    </span>
+                  </div>
+                  {mismatch && (
+                    <div className="status warn">
+                      ยอดคงเหลือปลายเดือนตามรายงาน ({fmt(rep.closing)}) ไม่ตรงกับยอดในระบบ ({fmt(rep.actualClosing)}) —
+                      อาจมีรายการที่ไม่อยู่ในรายงานนี้ เช่น รับคืนยาจากผู้ป่วย, แก้ไข/ปรับยอดด้วยมือ หรือยอดยกมาไม่ถูกต้อง กรุณาตรวจสอบก่อนพิมพ์
+                    </div>
+                  )}
+                </div>
+                <div className="form-scroll">
+                  <FormSheet meta={meta} rep={rep} edits={edits} setEdit={setEdit} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>

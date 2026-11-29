@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>เบิกยาให้ผู้ป่วยเฉพาะราย — Dispensing Entry</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; overflow-x: hidden; font-size: 16px; }
+  body { zoom: 0.92; }
+  @media (max-width: 900px) { body { zoom: 1; } }
+  body { font-family: 'Sarabun', 'Noto Sans Thai', sans-serif; margin: 0; overflow-x: hidden; background: radial-gradient(circle at 6% 15%, rgba(18,147,159,0.08), transparent 42%), radial-gradient(circle at 95% 12%, rgba(183,134,42,0.07), transparent 40%), radial-gradient(circle at 12% 92%, rgba(26,74,122,0.07), transparent 42%), radial-gradient(circle at 90% 90%, rgba(14,124,134,0.07), transparent 42%), #f8fafc; background-attachment: fixed; }
+  .app { width: 100%; max-width: 100%; margin: 0; padding: 28px clamp(20px, 3vw, 56px) 48px; box-sizing: border-box; }
+  .card { background: #fff; border-radius: 14px; padding: 16px 20px; box-shadow: 0 2px 10px rgba(11,36,64,0.08); margin-bottom: 12px; }
+  h1 { font-size: 1.25rem; color: #102a43; margin: 0 0 4px; }
+  h2 { font-size: 1rem; color: #102a43; margin: 0 0 8px; }
+  .sub { color: #777; font-size: 0.9rem; margin-bottom: 16px; }
+  label { display: block; font-size: 0.9rem; color: #444; margin: 10px 0 4px; }
+  select, input, textarea { padding: 9px 10px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 0.95rem; box-sizing: border-box; font-family: inherit; width: 100%; transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+  select:focus, input:focus, textarea:focus { outline: none; border-color: #0EA5E9; box-shadow: 0 0 0 3px rgba(14,165,233,0.16); }
+  button { padding: 10px 16px; background: #0EA5E9; color: #fff; border: none; border-radius: 10px; font-size: 0.95rem; cursor: pointer; transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease; }
+  button:hover:not(:disabled) { background: #0284C7; box-shadow: 0 4px 12px rgba(14,165,233,0.3); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button.secondary { background: #eef4f8; color: #102a43; }
+  button.secondary:hover:not(:disabled) { background: #dbeefb; box-shadow: none; }
+  button.danger { background: #fee2e2; color: #991b1b; }
+  .file-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f1f1f1; flex-wrap: wrap; }
+  .file-row .name { flex: 1; min-width: 180px; }
+  button.danger:hover:not(:disabled) { background: #fecaca; box-shadow: none; }
+  button:disabled { background: #ccc; cursor: not-allowed; }
+  .required-mark { color: #ef4444; font-weight: 800; }
+  .status { margin-top: 12px; padding: 10px; border-radius: 8px; font-size: 0.9rem; }
+  .ok { background: #dcfce7; color: #166534; }
+  .err { background: #fee2e2; color: #991b1b; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th, td { padding: 6px; border-bottom: 1px solid #eee; text-align: left; }
+  th { color: #666; font-weight: 600; font-size: 0.78rem; }
+  .tab-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab-bar button {
+    background: transparent; color: #64748b; box-shadow: none; padding: 9px 18px;
+    border-radius: 999px; font-weight: 500; display: inline-flex; align-items: center; gap: 7px;
+  }
+  .tab-bar button:hover:not(.active) { background: #f1f5f9; box-shadow: none; }
+  .tab-bar button.active { background: #e0f2fe; color: #0284C7; font-weight: 700; box-shadow: none; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .toggle-row {
+    display: flex; gap: 3px; margin-top: 4px; background: #f1f5f9; border-radius: 999px; padding: 3px;
+  }
+  .toggle-row button {
+    flex: 1; background: transparent; color: #64748b; box-shadow: none; border-radius: 999px;
+    padding: 8px 14px; font-weight: 500;
+  }
+  .toggle-row button:hover:not(.active) { background: rgba(255,255,255,0.6); box-shadow: none; }
+  .toggle-row button.active { background: #fff; color: #0284C7; font-weight: 700; box-shadow: 0 2px 6px rgba(15,23,42,0.12); }
+
+  .field-icon { position: relative; }
+  .field-icon .fi-icon { position: absolute; left: 12px; top: 38px; color: #94a3b8; pointer-events: none; display: flex; }
+  .field-icon input { padding-left: 36px; }
+
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .spinner {
+    width: 15px; height: 15px; border-radius: 50%;
+    border: 2px solid rgba(14,165,233,0.25); border-top-color: #0EA5E9;
+    animation: spin 0.7s linear infinite; display: inline-block; flex-shrink: 0;
+  }
+  .loading-row { display: inline-flex; align-items: center; gap: 8px; color: #0284C7; font-size: 0.85rem; }
+
+  .scroll-table { max-height: min(620px, 64vh); overflow: auto; border: 1px solid #eee; border-radius: 8px; }
+
+  @media (max-width: 700px) {
+    .table-wrap table, .table-wrap thead, .table-wrap tbody, .table-wrap th, .table-wrap td, .table-wrap tr { display: block; }
+    .table-wrap thead { display: none; }
+    .table-wrap tr { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+    .table-wrap td { border-bottom: none; padding: 6px 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .table-wrap td::before {
+      content: attr(data-label); font-size: 0.72rem; font-weight: 700; color: #829ab1;
+      text-transform: uppercase; letter-spacing: 0.3px; flex-shrink: 0; min-width: 110px;
+    }
+  }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .modal-box { background: #fff; border-radius: 14px; padding: 24px; max-width: 380px; width: 90%; text-align: center; }
+  .modal-box h2 { margin-bottom: 8px; }
+  .modal-box .sub { margin-bottom: 20px; }
+  .modal-btn-row { display: flex; flex-direction: column; gap: 10px; }
+  .modal-btn-row button { padding: 12px; }
+  .modal-btn-row button.pending { background: #fef3c7; color: #92400e; }
+  .modal-btn-row button.received { background: #dcfce7; color: #166534; }
+  .loading { text-align: center; color: #888; padding: 20px; }
+  .summary-bar { display: flex; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+  .summary-box { background: #f5f3ff; border-radius: 10px; padding: 10px 16px; font-size: 0.85rem; color: #102a43; }
+  .summary-box b { font-size: 1.1rem; display: block; }
+  .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .reason-tag { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+</style>
+<script>
+(function() {
+  var REQUIRED_ROLES = ["staff", "admin"];
+  var session = null;
+  try { session = JSON.parse(localStorage.getItem("narcoticsSession")); } catch (e) {}
+  var now = new Date();
+  if (!session || !session.token || !session.expiresAt || new Date(session.expiresAt) < now) {
+    localStorage.removeItem("narcoticsSession");
+    window.location.href = "index.html";
+  } else if (REQUIRED_ROLES.indexOf(session.role) === -1) {
+    window.location.href = "index.html";
+  } else {
+    window.NARCOTICS_SESSION = session;
+  }
+})();
+</script>
+</head>
+<body>
+<div id="narcoticsTopbar" style="display:flex;align-items:center;justify-content:flex-end;gap:12px;background:#102a43;padding:9px 22px;width:100%;box-sizing:border-box;font-family:'Sarabun','Noto Sans Thai',sans-serif;font-size:0.85rem;color:#cbd5e1;border-bottom:1px solid #1c3a54;">
+  <a href="index.html" style="color:#ffffff;text-decoration:none;font-weight:600;margin-right:auto;">&larr; กลับหน้าหลัก</a>
+  <span>เข้าสู่ระบบในนาม <b id="narcoticsUserName" style="color:#ffffff;"></b></span>
+  <span id="narcoticsUserRole" style="background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.2);padding:2px 10px;border-radius:6px;font-size:0.78rem;"></span>
+  <button onclick="narcoticsLogout()" style="background:transparent;color:#fca5a5;border:1px solid rgba(252,165,165,0.4);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:0.8rem;">ออกจากระบบ</button>
+</div>
+<script>
+  (function() {
+    var s = window.NARCOTICS_SESSION;
+    if (!s) return;
+    document.getElementById("narcoticsUserName").textContent = s.displayName || s.username;
+    document.getElementById("narcoticsUserRole").textContent = s.role === "admin" ? "ผู้ดูแลระบบ" : "ผู้ปฏิบัติงาน";
+  })();
+  function narcoticsLogout() {
+    var s = window.NARCOTICS_SESSION;
+    localStorage.removeItem("narcoticsSession");
+    if (s && s.token && typeof API_URL !== "undefined") {
+      fetch(API_URL, { method: "POST", body: JSON.stringify({ token: (window.NARCOTICS_SESSION||{}).token,  action: "logout", token: s.token }) }).catch(function(){});
+    }
+    window.location.href = "index.html";
+  }
+</script>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+/* ---------------- ช่องกรองวันที่: แสดงผลเป็น DD/MM/YYYY เสมอ ไม่พึ่งภาษา/โซนของเบราว์เซอร์ ---------------- */
+function DateFilterField({ value, onChange }) {
+  const toDisplay = (iso) => {
+    if (!iso) return "";
+    const [y, m, d] = iso.split("-");
+    return `${d}/${m}/${y}`;
+  };
+  const toIso = (display) => {
+    const m = display.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!m) return null;
+    return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  };
+  const [text, setText] = useState(toDisplay(value));
+  useEffect(() => { setText(toDisplay(value)); }, [value]);
+
+  return (
+    <div style={{display: "flex", gap: "6px", alignItems: "stretch"}}>
+      <input
+        style={{flex: 1}}
+        value={text}
+        placeholder="DD/MM/YYYY"
+        onChange={e => {
+          setText(e.target.value);
+          const iso = toIso(e.target.value);
+          if (iso) onChange(iso);
+          else if (e.target.value === "") onChange("");
+        }}
+      />
+      <input
+        type="date"
+        onChange={e => onChange(e.target.value)}
+        title="เลือกวันจากปฏิทิน"
+        style={{width: "42px", padding: "9px 4px", flexShrink: 0}}
+      />
+    </div>
+  );
+}
+
+/* ---------------- ไอคอนเส้นเล็กๆ ใช้ในแท็บ/ช่องกรอกข้อมูล ---------------- */
+const Icon = ({ name, size = 16, stroke = "currentColor" }) => {
+  const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: stroke, strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" };
+  switch (name) {
+    case "undo": return (<svg {...common}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>);
+    case "edit": return (<svg {...common}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>);
+    case "history": return (<svg {...common}><circle cx="12" cy="13" r="8" /><path d="M12 9v4l3 2" /><path d="M9 2h6" /></svg>);
+    case "chart": return (<svg {...common}><path d="M4 20V10" /><path d="M11 20V4" /><path d="M18 20v-7" /><path d="M3 20h18" /></svg>);
+    case "id-card": return (<svg {...common}><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8.5" cy="10.5" r="1.6" /><path d="M6 15c0-1.4 1.1-2.3 2.5-2.3s2.5.9 2.5 2.3" /><path d="M14 9.5h4M14 13h4" /></svg>);
+    case "hash": return (<svg {...common}><path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16" /></svg>);
+    default: return null;
+  }
+};
+
+// URL ของ Apps Script Web App
+const API_URL = "https://script.google.com/macros/s/AKfycbxpNAS-o0fcxYeCorsy6vRI6XkfFeWOEfBLRZ2VbMcHANn2ijkKWhNa92EwCp5aotv5jw/exec";
+
+const DISPENSE_POINTS = [
+  { value: "sub_warehouse", label: "คลังยาย่อย" },
+  { value: "er_cabinet", label: "ตู้ยาเสพติด ER นอกเวลา" }
+];
+
+const DEFAULT_QTY_ONE_DRUGS = [
+  "Pethidine HCl inj. 50 mg/ml/amp",
+  "Morphine sulfate inj 10 mg/ml/amp",
+  "Morphine solution 10 mg/5 ml (60 ml)"
+];
+
+function fmt(n) {
+  if (n === "" || n === undefined || n === null) return "-";
+  const num = Number(n);
+  return isNaN(num) ? n : num.toLocaleString();
+}
+
+/**
+ * ช่องค้นหาชื่อยาจากฐานข้อมูลยา (DrugMaster) — เลือกแล้ว auto-fill รหัส/หน่วย
+ * และตั้งจำนวนเบิก default = 1 ถ้าเป็นยาในลิสต์ที่กำหนด
+ */
+function DrugMasterPicker({ onSelect }) {
+  const [drugList, setDrugList] = useState(null);
+  const [query, setQuery] = useState("");
+  const [matched, setMatched] = useState(null);
+
+  useEffect(() => {
+    fetch(`${API_URL}?action=getDrugMaster&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(res => res.json())
+      .then(data => setDrugList(data.success ? data.data : []))
+      .catch(() => setDrugList([]));
+  }, []);
+
+  const handleChange = (val) => {
+    setQuery(val);
+    const found = (drugList || []).find(d => d.itemName === val || d.itemCode === val);
+    setMatched(found || null);
+    if (found) onSelect(found);
+  };
+
+  return (
+    <div>
+      <label>รายชื่อยาที่ต้องการเบิก <span className="required-mark">*</span></label>
+      <input
+        list="dispenseDrugList"
+        value={query}
+        onChange={e => handleChange(e.target.value)}
+        placeholder={drugList === null ? "กำลังโหลดฐานข้อมูลยา..." : "พิมพ์ชื่อยาหรือรหัสยา..."}
+      />
+      <datalist id="dispenseDrugList">
+        {(drugList || []).map(d => <option key={d.itemCode} value={d.itemName} />)}
+      </datalist>
+      {drugList === null && (
+        <div className="loading-row" style={{marginTop: "4px"}}><span className="spinner"></span> กำลังโหลดฐานข้อมูลยา...</div>
+      )}
+      {matched && (
+        <div className="sub" style={{marginTop: "4px"}}>รหัส: {matched.itemCode} · หน่วย: {matched.unit || "-"}</div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- เลือก Lot/Exp เอง (ถ้าไม่เลือก ระบบจะตัดแบบ FEFO อัตโนมัติ) ---------------- */
+function LotSelector({ itemCode, storagePoint, value, onChange }) {
+  const [lots, setLots] = useState(null);
+
+  useEffect(() => {
+    if (!itemCode) { setLots(null); return; }
+    setLots(null);
+    fetch(`${API_URL}?action=getAvailableLots&itemCode=${encodeURIComponent(itemCode)}&storagePoint=${storagePoint}&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(res => res.json())
+      .then(data => setLots(data.success ? data.data : []))
+      .catch(() => setLots([]));
+  }, [itemCode, storagePoint]);
+
+  if (!itemCode) return null;
+
+  return (
+    <div style={{marginTop: "10px"}}>
+      <label>Lot/Exp</label>
+      {lots === null && <div className="loading-row"><span className="spinner"></span> กำลังโหลด Lot ที่มีอยู่...</div>}
+      {lots && lots.length === 0 && <div className="sub">ไม่พบ Lot ที่มีของเหลือในคลังนี้สำหรับยารายการนี้</div>}
+      {lots && lots.length > 0 && (
+        <select value={value ? `${value.lot}|${value.expiryDate}` : ""} onChange={e => {
+          if (!e.target.value) { onChange(null); return; }
+          const [lot, expiryDate] = e.target.value.split("|");
+          const found = lots.find(l => l.lot === lot && l.expiryDate === expiryDate);
+          onChange(found ? { lot: found.lot, expiryDate: found.expiryDate } : null);
+        }}>
+          <option value="">อัตโนมัติ (ตัด Lot ใกล้หมดอายุที่สุดก่อน — FEFO)</option>
+          {lots.map((l, i) => (
+            <option key={i} value={`${l.lot}|${l.expiryDate}`}>
+              Lot {l.lot || "-"} · หมดอายุ {l.expiryDate || "-"} (คงเหลือ {l.currentQty} {l.unit}){i === 0 ? " - Exp ใกล้ที่สุด (FEFO)" : ""}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- ป๊อปอัพเลือกสถานะใบ ย.ส.2/ว.จ.2 ---------------- */
+function YS2StatusModal({ onChoose }) {
+  return (
+    <div className="modal-backdrop">
+      <div className="modal-box">
+        <h2>สถานะใบ ย.ส.2 / ว.จ.2</h2>
+        <div className="sub">บันทึกการเบิกยาสำเร็จแล้ว กรุณาเลือกสถานะใบ ย.ส.2/ว.จ.2 ของรายการนี้</div>
+        <div className="modal-btn-row">
+          <button className="pending" onClick={() => onChoose("pending")}>ค้างรับใบ ย.ส.2 / ว.จ.2</button>
+          <button className="received" onClick={() => onChoose("received")}>รับใบ ย.ส.2 / ว.จ.2 เรียบร้อยแล้ว</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- บันทึกการเบิกยา ---------------- */
+function DispenseEntryPanel({ staffName }) {
+  const [storagePoint, setStoragePoint] = useState("sub_warehouse");
+  const [patientType, setPatientType] = useState("OPD");
+  const [patientHN, setPatientHN] = useState("");
+  const [notes, setNotes] = useState("");
+  const [status, setStatus] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [showModal, setShowModal] = useState(false);
+
+  // รายการยาที่กำลังจะเพิ่ม (staging) — เพิ่มได้ทีละรายการ ก่อนกดบันทึกทั้งชุด
+  const [drug, setDrug] = useState(null); // { itemCode, itemName, unit }
+  const [qty, setQty] = useState("");
+  const [selectedLot, setSelectedLot] = useState(null); // { lot, expiryDate } หรือ null = อัตโนมัติ (FEFO)
+  const [drugPickerKey, setDrugPickerKey] = useState(0); // ใช้บังคับให้ DrugMasterPicker เคลียร์ค่าหลังเพิ่มรายการ
+
+  // รายการยาที่เพิ่มเข้าตะกร้าแล้ว รอบันทึกพร้อมกันทั้งหมด
+  const [cartItems, setCartItems] = useState([]);
+
+  const onDrugSelect = (d) => {
+    setDrug(d);
+    setSelectedLot(null);
+    if (DEFAULT_QTY_ONE_DRUGS.indexOf(d.itemName) !== -1) {
+      setQty("1");
+    }
+  };
+
+  const addToCart = () => {
+    if (!drug || !qty) {
+      setStatus({ ok: false, msg: "กรุณาเลือกรายการยาและกรอกจำนวนก่อนเพิ่มรายการ" });
+      return;
+    }
+    setStatus(null);
+    setCartItems(prev => [...prev, {
+      itemCode: drug.itemCode, itemName: drug.itemName, unit: drug.unit,
+      qty: qty, lot: selectedLot ? selectedLot.lot : "", expiryDate: selectedLot ? selectedLot.expiryDate : ""
+    }]);
+    // เคลียร์ staging เพื่อเพิ่มรายการถัดไป
+    setDrug(null); setQty(""); setSelectedLot(null);
+    setDrugPickerKey(k => k + 1);
+  };
+
+  const removeFromCart = (idx) => {
+    setCartItems(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  const resetForm = () => {
+    setPatientHN(""); setNotes(""); setCartItems([]);
+    setDrug(null); setQty(""); setSelectedLot(null);
+    setDrugPickerKey(k => k + 1);
+  };
+
+  const submit = () => {
+    if (!patientHN || cartItems.length === 0) {
+      setStatus({ ok: false, msg: "กรุณากรอกเลข HN และเพิ่มรายการยาอย่างน้อย 1 รายการก่อนบันทึก" });
+      return;
+    }
+    setStatus(null);
+    setShowModal(true);
+  };
+
+  const finalizeSubmit = async (ys2Status) => {
+    setShowModal(false);
+    setLoading(true);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ token: (window.NARCOTICS_SESSION||{}).token,
+          action: "submitDispensing",
+          storagePoint, patientType, patientHN,
+          items: cartItems,
+          ys2Status,
+          staffName,
+          notes
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        const lines = data.results.map(r => {
+          const lotSuffix = r.usedLots && r.usedLots.length > 0
+            ? " — ตัดจาก " + r.usedLots.map(u => `Lot ${u.lot} (หมดอายุ ${u.expiryDate}) x${u.qty}`).join(", ")
+            : "";
+          return `${r.itemName}${lotSuffix}${r.codeMismatchWarning || ""}`;
+        });
+        setStatus({ ok: true, msg: `บันทึกการเบิกยาสำเร็จ ${data.results.length} รายการ (สถานะใบ: ${ys2Status === "pending" ? "ค้างรับ" : "รับเรียบร้อยแล้ว"})\n${lines.join("\n")}` });
+        resetForm();
+      } else {
+        setStatus({ ok: false, msg: data.error });
+      }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div>
+      <label>จุดเบิกยา</label>
+      <div className="toggle-row">
+        {DISPENSE_POINTS.map(p => (
+          <button key={p.value} className={storagePoint === p.value ? "active" : ""} onClick={() => setStoragePoint(p.value)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+
+      <label>ประเภทผู้ป่วย</label>
+      <div className="toggle-row">
+        <button className={patientType === "OPD" ? "active" : ""} onClick={() => setPatientType("OPD")}>OPD</button>
+        <button className={patientType === "IPD" ? "active" : ""} onClick={() => setPatientType("IPD")}>IPD</button>
+      </div>
+
+      <label>เลข HN ผู้ป่วย <span className="required-mark">*</span></label>
+      <div className="field-icon">
+        <span className="fi-icon"><Icon name="id-card" size={16} /></span>
+        <input value={patientHN} onChange={e => setPatientHN(e.target.value)} />
+      </div>
+
+      <div className="card" style={{marginTop: "16px", background: "#f8fafc"}}>
+        <h2 style={{fontSize: "0.95rem", marginTop: 0}}>เพิ่มรายการยา</h2>
+
+        <div style={{marginTop: "10px"}}>
+          <DrugMasterPicker key={drugPickerKey} onSelect={onDrugSelect} />
+        </div>
+
+        {drug && <LotSelector itemCode={drug.itemCode} storagePoint={storagePoint} value={selectedLot} onChange={setSelectedLot} />}
+
+        <label>จำนวนเบิก <span className="required-mark">*</span></label>
+        <div className="field-icon">
+          <span className="fi-icon"><Icon name="hash" size={16} /></span>
+          <input type="number" value={qty} onChange={e => setQty(e.target.value)} />
+        </div>
+
+        <button className="secondary" style={{marginTop: "12px"}} onClick={addToCart}>+ เพิ่มรายการยานี้ลงในใบเบิก</button>
+      </div>
+
+      {cartItems.length > 0 && (
+        <div style={{marginTop: "14px"}}>
+          <label>รายการยาที่จะเบิก ({cartItems.length} รายการ)</label>
+          {cartItems.map((it, i) => (
+            <div className="file-row" key={i}>
+              <span className="name">
+                {it.itemName} — จำนวน {it.qty} {it.unit}
+                {it.lot ? ` (Lot ${it.lot} · หมดอายุ ${it.expiryDate})` : " (อัตโนมัติ FEFO)"}
+              </span>
+              <button className="danger" onClick={() => removeFromCart(i)}>ลบ</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <label>หมายเหตุ</label>
+      <textarea rows="2" value={notes} onChange={e => setNotes(e.target.value)} />
+
+      <button style={{marginTop: "16px"}} disabled={loading} onClick={submit}>
+        {loading ? (<span className="loading-row"><span className="spinner"></span> กำลังบันทึก...</span>) : `บันทึกการเบิกยา (${cartItems.length} รายการ)`}
+      </button>
+
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`} style={{whiteSpace: "pre-line"}}>{status.msg}</div>}
+
+      {showModal && <YS2StatusModal onChoose={finalizeSubmit} />}
+    </div>
+  );
+}
+
+/* ---------------- รายงานการเบิกจ่าย ---------------- */
+function ReportPanel() {
+  const [drugList, setDrugList] = useState(null);
+  const [itemCode, setItemCode] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [rows, setRows] = useState(null);
+  const [status, setStatus] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetch(`${API_URL}?action=getDrugMaster&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(res => res.json())
+      .then(data => setDrugList(data.success ? data.data : []))
+      .catch(() => setDrugList([]));
+  }, []);
+
+  const runReport = async () => {
+    setLoading(true);
+    setStatus(null);
+    try {
+      const params = new URLSearchParams({ action: "getDispensingReport" });
+      params.set("token", (window.NARCOTICS_SESSION||{}).token);
+      if (itemCode) params.set("itemCode", itemCode);
+      if (startDate) params.set("startDate", startDate);
+      if (endDate) params.set("endDate", endDate);
+      const res = await fetch(`${API_URL}?${params.toString()}`);
+      const data = await res.json();
+      if (data.success) {
+        setRows(data.data);
+        if (data.data.length === 0) setStatus({ ok: true, msg: "ไม่พบข้อมูลในช่วงที่เลือก" });
+      } else {
+        setStatus({ ok: false, msg: data.error });
+      }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setLoading(false);
+  };
+
+  const exportExcel = () => {
+    if (!rows || rows.length === 0) return;
+    const sheetData = rows.map(r => ({
+      "วันที่เบิก": r.date,
+      "รายชื่อยา": r.itemName,
+      "จ่ายไป (HN)": r.patientHN,
+      "จำนวนจ่าย": r.qty,
+      "หน่วย": r.unit,
+      "หมายเหตุ": r.notes
+    }));
+    const ws = XLSX.utils.json_to_sheet(sheetData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "รายงานการเบิกจ่าย");
+    const fileNameSuffix = (startDate || "all") + "_to_" + (endDate || "all");
+    XLSX.writeFile(wb, `dispensing-report-${fileNameSuffix}.xlsx`);
+  };
+
+  return (
+    <div>
+      <div className="sub">เลือกรายการยา (เว้นว่าง = ทุกรายการ) และช่วงวันที่ ที่ต้องการดูรายงาน</div>
+      <div className="form-row">
+        <div>
+          <label>รายการยา</label>
+          <select value={itemCode} onChange={e => setItemCode(e.target.value)}>
+            <option value="">-- ทุกรายการ --</option>
+            {(drugList || []).map(d => <option key={d.itemCode} value={d.itemCode}>{d.itemName}</option>)}
+          </select>
+        </div>
+        <div></div>
+        <div><label>วันที่เริ่มต้น</label><DateFilterField value={startDate} onChange={setStartDate} /></div>
+        <div><label>วันที่สิ้นสุด</label><DateFilterField value={endDate} onChange={setEndDate} /></div>
+      </div>
+
+      <div style={{display: "flex", gap: "10px", marginTop: "16px"}}>
+        <button disabled={loading} onClick={runReport}>{loading ? "กำลังค้นหา..." : "ค้นหารายงาน"}</button>
+        <button className="secondary" disabled={!rows || rows.length === 0} onClick={exportExcel}>📥 ดาวน์โหลด Excel</button>
+      </div>
+
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+
+      {rows && rows.length > 0 && (
+        <div className="scroll-table table-wrap" style={{marginTop: "16px"}}>
+          <table>
+            <thead>
+              <tr>
+                <th>วันที่เบิก</th>
+                <th>รายชื่อยา</th>
+                <th>จ่ายไป (HN)</th>
+                <th>จำนวนจ่าย</th>
+                <th>หน่วย</th>
+                <th>หมายเหตุ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  <td data-label="วันที่เบิก">{r.date}</td>
+                  <td data-label="รายชื่อยา">{r.itemName}</td>
+                  <td data-label="จ่ายไป (HN)">{r.patientHN}</td>
+                  <td data-label="จำนวนจ่าย">{fmt(r.qty)}</td>
+                  <td data-label="หน่วย">{r.unit}</td>
+                  <td data-label="หมายเหตุ">{r.notes}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- ประวัติการจ่ายยา / ติดตามใบ ย.ส.2/ว.จ.2 ---------------- */
+function HistoryPanel() {
+  const [rows, setRows] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("pending"); // 'pending' | 'all'
+  const [status, setStatus] = useState(null);
+  const [markingId, setMarkingId] = useState(null);
+  const [togglingId, setTogglingId] = useState(null);
+  const isAdmin = (window.NARCOTICS_SESSION || {}).role === "admin";
+  const [editRow, setEditRow] = useState(null); // แถวที่กำลังแก้ไข (สำเนาข้อมูล)
+  const [editLot, setEditLot] = useState(null); // Lot ที่เลือกเองตอนเพิ่มจำนวนเบิก (null = อัตโนมัติ FEFO)
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+
+  const load = () => {
+    setRows(null);
+    fetch(`${API_URL}?action=getDispensingHistory&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) setRows(data.data);
+        else { setStatus({ ok: false, msg: data.error }); setRows([]); }
+      })
+      .catch(err => { setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message }); setRows([]); });
+  };
+
+  useEffect(load, []);
+
+  const markReceived = async (dispenseId) => {
+    setMarkingId(dispenseId);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ token: (window.NARCOTICS_SESSION||{}).token,  action: "markYS2Received", dispenseId })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatus({ ok: true, msg: "บันทึกรับใบ ย.ส.2/ว.จ.2 เรียบร้อยแล้ว" });
+        load();
+      } else {
+        setStatus({ ok: false, msg: data.error });
+      }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setMarkingId(null);
+  };
+
+  const adminToggleStatus = async (dispenseId, currentStatus) => {
+    const newStatus = currentStatus === "pending" ? "received" : "pending";
+    setTogglingId(dispenseId);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ token: (window.NARCOTICS_SESSION||{}).token, action: "adminSetYS2Status", dispenseId, status: newStatus })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatus({ ok: true, msg: `ปรับสถานะเป็น "${newStatus === "pending" ? "ค้างรับ" : "รับเรียบร้อยแล้ว"}" เรียบร้อยแล้ว` });
+        load();
+      } else {
+        setStatus({ ok: false, msg: data.error });
+      }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setTogglingId(null);
+  };
+
+  const saveEdit = async () => {
+    setSaving(true);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          token: (window.NARCOTICS_SESSION||{}).token,
+          action: "updateDispensingEntry",
+          dispenseId: editRow.dispenseId,
+          patientHN: editRow.patientHN,
+          patientType: editRow.patientType,
+          qty: editRow.qty,
+          notes: editRow.notes,
+          lot: editLot ? editLot.lot : undefined,
+          expiryDate: editLot ? editLot.expiryDate : undefined,
+          editedBy: (window.NARCOTICS_SESSION||{}).displayName
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatus({ ok: true, msg: "แก้ไขรายการเรียบร้อยแล้ว" });
+        setEditRow(null);
+        setEditLot(null);
+        load();
+      } else {
+        setStatus({ ok: false, msg: data.error });
+      }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setSaving(false);
+  };
+
+  const deleteEntry = async (r) => {
+    if (!window.confirm(`ยืนยันลบรายการเบิก "${r.itemName}" จำนวน ${r.qty} ${r.unit} (HN ${r.patientHN}) ใช่ไหม?\nระบบจะคืนจำนวนนี้กลับเข้าคงคลังให้อัตโนมัติ การกระทำนี้ย้อนกลับไม่ได้`)) return;
+    setDeletingId(r.dispenseId);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          token: (window.NARCOTICS_SESSION||{}).token,
+          action: "deleteDispensingEntry",
+          dispenseId: r.dispenseId,
+          deletedBy: (window.NARCOTICS_SESSION||{}).displayName
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatus({ ok: true, msg: "ลบรายการและคืนจำนวนเข้าคงคลังเรียบร้อยแล้ว" });
+        load();
+      } else {
+        setStatus({ ok: false, msg: data.error });
+      }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setDeletingId(null);
+  };
+
+  const filtered = (rows || []).filter(r => statusFilter === "all" || r.ys2Status === statusFilter);
+
+  return (
+    <div>
+      <div className="sub">ประวัติการเบิกยาทุกรายการ — เมื่อได้รับใบ ย.ส.2/ว.จ.2 ฉบับสมบูรณ์คืนแล้ว กดปุ่ม "รับใบเรียบร้อยแล้ว" เพื่อปิดการติดตาม</div>
+      <div className="tab-bar">
+        <button className={statusFilter === "pending" ? "active" : ""} onClick={() => setStatusFilter("pending")}>ค้างรับใบเท่านั้น</button>
+        <button className={statusFilter === "all" ? "active" : ""} onClick={() => setStatusFilter("all")}>ทั้งหมด</button>
+        <button className="secondary" onClick={load} style={{marginLeft: "auto"}}>🔄 รีเฟรช</button>
+      </div>
+
+      {rows === null && <div className="sub">กำลังโหลด...</div>}
+      {rows && filtered.length === 0 && <div className="sub">ไม่พบรายการ</div>}
+
+      {rows && filtered.length > 0 && (
+        <div className="scroll-table table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>วันที่เบิก</th>
+                <th>จุดเบิก</th>
+                <th>รายชื่อยา</th>
+                <th>HN</th>
+                <th>ประเภทผู้ป่วย</th>
+                <th>จำนวน</th>
+                <th>สถานะใบ ย.ส.2/ว.จ.2</th>
+                <th>รับใบเมื่อ</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((r, i) => (
+                <tr key={i}>
+                  <td data-label="วันที่เบิก">{r.timestamp}</td>
+                  <td data-label="จุดเบิก">{r.storagePoint === "sub_warehouse" ? "คลังยาย่อย" : "ตู้ ER"}</td>
+                  <td data-label="รายชื่อยา">{r.itemName}</td>
+                  <td data-label="HN">{r.patientHN}</td>
+                  <td data-label="ประเภทผู้ป่วย">{r.patientType}</td>
+                  <td data-label="จำนวน">{fmt(r.qty)} {r.unit}</td>
+                  <td data-label="สถานะใบ ย.ส.2/ว.จ.2">{r.ys2Status === "pending" ? "⏳ ค้างรับ" : "✅ รับแล้ว"}</td>
+                  <td data-label="รับใบเมื่อ">{r.ys2ReceivedAt || "-"}</td>
+                  <td data-label="จัดการ">
+                    {r.ys2Status === "pending" && (
+                      <button disabled={markingId === r.dispenseId} onClick={() => markReceived(r.dispenseId)}>
+                        {markingId === r.dispenseId ? "กำลังบันทึก..." : "รับใบเรียบร้อยแล้ว"}
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <button
+                        className="secondary"
+                        style={{marginLeft: "6px"}}
+                        disabled={togglingId === r.dispenseId}
+                        onClick={() => adminToggleStatus(r.dispenseId, r.ys2Status)}
+                      >
+                        {togglingId === r.dispenseId ? "กำลังปรับ..." : (r.ys2Status === "pending" ? "ปรับเป็นรับแล้ว" : "ปรับเป็นค้างรับ")}
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <button className="secondary" style={{marginLeft: "6px"}} onClick={() => { setEditRow({ ...r, _originalQty: r.qty }); setEditLot(null); }}>
+                        แก้ไข
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <button
+                        className="danger"
+                        style={{marginLeft: "6px"}}
+                        disabled={deletingId === r.dispenseId}
+                        onClick={() => deleteEntry(r)}
+                      >
+                        {deletingId === r.dispenseId ? "กำลังลบ..." : "ลบ"}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+
+      {editRow && (
+        <div className="modal-backdrop">
+          <div className="modal-box" style={{maxWidth: "420px", textAlign: "left"}}>
+            <h2>แก้ไขรายการเบิกยา (admin)</h2>
+            <div className="sub" style={{marginBottom: "14px"}}>
+              {editRow.itemName} — เบิกเมื่อ {editRow.timestamp}
+            </div>
+
+            <label>เลข HN ผู้ป่วย</label>
+            <input value={editRow.patientHN} onChange={e => setEditRow({ ...editRow, patientHN: e.target.value })} />
+
+            <label>ประเภทผู้ป่วย</label>
+            <div className="toggle-row">
+              <button className={editRow.patientType === "OPD" ? "active" : ""} onClick={() => setEditRow({ ...editRow, patientType: "OPD" })}>OPD</button>
+              <button className={editRow.patientType === "IPD" ? "active" : ""} onClick={() => setEditRow({ ...editRow, patientType: "IPD" })}>IPD</button>
+            </div>
+
+            {editRow.lotBreakdown && editRow.lotBreakdown.length > 0 && (
+              <div className="sub" style={{marginTop: "8px", marginBottom: "0"}}>
+                ตัดจาก: {editRow.lotBreakdown.map((u, i) => `Lot ${u.lot} (หมดอายุ ${u.expiryDate}) x${u.qty}`).join(", ")}
+              </div>
+            )}
+
+            <label>จำนวนเบิก (แก้ไขแล้วจะปรับจำนวนคงคลังให้อัตโนมัติ)</label>
+            <input type="number" value={editRow.qty} onChange={e => { setEditRow({ ...editRow, qty: e.target.value }); setEditLot(null); }} />
+
+            {Number(editRow.qty) > Number(editRow._originalQty ?? editRow.qty) && (
+              <LotSelector
+                itemCode={editRow.itemCode}
+                storagePoint={editRow.storagePoint}
+                value={editLot}
+                onChange={setEditLot}
+              />
+            )}
+
+            <label>หมายเหตุ</label>
+            <textarea rows="2" value={editRow.notes || ""} onChange={e => setEditRow({ ...editRow, notes: e.target.value })} />
+
+            <div className="modal-btn-row" style={{marginTop: "14px"}}>
+              <button disabled={saving} onClick={saveEdit}>{saving ? "กำลังบันทึก..." : "บันทึกการแก้ไข"}</button>
+              <button className="secondary" onClick={() => { setEditRow(null); setEditLot(null); }} disabled={saving}>ยกเลิก</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const CANCEL_POINT_LABEL = { main_warehouse: "คลังยาใหญ่", sub_warehouse: "คลังยาย่อย", er_cabinet: "ตู้ยา ER นอกเวลา" };
+const pointLabel = (v) => CANCEL_POINT_LABEL[v] || v;
+
+/* ---------------- ยกเลิกการเบิก (ผู้ป่วยไม่ได้ใช้ยา) ---------------- */
+const CANCEL_REASONS = ["ผู้ป่วยจำหน่าย (D/C) ก่อนใช้ยา", "แพทย์ยกเลิกคำสั่งใช้ยา", "ผู้ป่วยปฏิเสธการใช้ยา", "ผู้ป่วยเสียชีวิต/ส่งต่อ", "เบิกเกินจำนวนที่ใช้จริง"];
+const WARN_BOX = { background: "#fffbeb", color: "#92400e", border: "1px solid #fde68a" };
+const INFO_BOX = { background: "#eff6ff", color: "#1e3a8a", border: "1px solid #bfdbfe" };
+function parseDMYHM(s) {
+  const m = String(s || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+  return m ? new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : null;
+}
+const TH_MONTH = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+const lotText = (lb) => (lb && lb.length) ? lb.map(u => `${u.lot || "-"} ×${u.qty}`).join(", ") : "-";
+
+function CancelDispensePanel({ performedBy }) {
+  const [history, setHistory] = useState(null);
+  const [loadErr, setLoadErr] = useState("");
+  const [q, setQ] = useState("");
+  const [pointF, setPointF] = useState("all");
+  const [showAll, setShowAll] = useState(false);
+  const [sel, setSel] = useState(null);
+  const [returnQty, setReturnQty] = useState("");
+  const [reason, setReason] = useState("");
+  const [reasonExtra, setReasonExtra] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState(null);
+  const [logKey, setLogKey] = useState(0);
+
+  const load = () => {
+    setLogKey(k => k + 1);
+    setHistory(null); setLoadErr("");
+    fetch(`${API_URL}?action=getDispensingHistory&limit=1500&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(r => r.json())
+      .then(d => d.success ? setHistory(d.data || []) : setLoadErr(d.error || "โหลดข้อมูลไม่สำเร็จ"))
+      .catch(e => setLoadErr("เชื่อมต่อไม่สำเร็จ: " + e.message));
+  };
+  useEffect(load, []);
+
+  const now = new Date();
+  const cutoff = new Date(now.getFullYear(), now.getMonth() - 1, 1); // ค่าเริ่มต้น: เดือนนี้และเดือนก่อน
+  const rows = (history || []).filter(r => {
+    if (pointF !== "all" && r.storagePoint !== pointF) return false;
+    const t = parseDMYHM(r.timestamp);
+    if (!showAll && t && t < cutoff) return false;
+    if (q.trim()) {
+      const k = q.trim().toLowerCase();
+      if (!(String(r.patientHN || "").toLowerCase().includes(k) || String(r.itemName || "").toLowerCase().includes(k) || String(r.itemCode || "").toLowerCase() === k)) return false;
+    }
+    return true;
+  });
+
+  const pick = (r) => {
+    setSel(r); setReturnQty(String(r.qty)); setReason(""); setReasonExtra(""); setConfirming(false); setStatus(null);
+  };
+  const selTime = sel ? parseDMYHM(sel.timestamp) : null;
+  const prevMonth = selTime && (selTime.getFullYear() < now.getFullYear() || (selTime.getFullYear() === now.getFullYear() && selTime.getMonth() < now.getMonth()));
+  const rq = Number(returnQty);
+  const qtyValid = sel && Number.isInteger(rq) && rq > 0 && rq <= Number(sel.qty);
+  const fullReason = [reason, reasonExtra.trim()].filter(Boolean).join(" — ");
+  const full = sel && rq === Number(sel.qty);
+
+  const submit = async () => {
+    setSaving(true); setStatus(null);
+    try {
+      const res = await fetch(API_URL, { method: "POST", body: JSON.stringify({
+        token: (window.NARCOTICS_SESSION||{}).token, action: "cancelDispensing",
+        dispenseId: sel.dispenseId, returnQty: rq, reason: fullReason, performedBy
+      }) });
+      const data = await res.json();
+      if (data.success) {
+        setStatus({ ok: true, msg: data.mode === "full"
+          ? `ยกเลิกการเบิกเรียบร้อย — คืน ${data.returnedQty} ${sel.unit} เข้า${pointLabel(sel.storagePoint)} (Lot เดิม) และนำรายการออกจากรายงานการเบิกแล้ว`
+          : `คืนยา ${data.returnedQty} ${sel.unit} เข้า${pointLabel(sel.storagePoint)} (Lot เดิม) — รายการเบิกคงเหลือ ${data.remainingQty} ${sel.unit}` });
+        setSel(null); setConfirming(false); load();
+      } else setStatus({ ok: false, msg: data.error });
+    } catch (e) { setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + e.message }); }
+    setSaving(false);
+  };
+
+  return (
+    <div>
+      <div className="sub">ใช้เมื่อเบิกยาให้ผู้ป่วยเฉพาะรายไปแล้วแต่ผู้ป่วยไม่ได้ใช้ — ระบบจะ <b>ย้อนรายการเบิกเดิม</b> เหมือนไม่เคยเบิก: คืนยาเข้า Lot เดิมของจุดที่เบิก, นำออกจากรายงานการเบิกใช้ / บ.ย.ส.2 / ร.ย.ส.2 และปรับยอดยกมาต้นเดือนให้อัตโนมัติ (คืนบางส่วนได้)</div>
+
+      <div className="form-row" style={{alignItems: "end"}}>
+        <div style={{flex: 2}}><label>ค้นหา HN หรือชื่อยา</label><input value={q} placeholder="เช่น 123456 หรือ Morphine" onChange={e => setQ(e.target.value)} /></div>
+        <div><label>จุดที่เบิก</label>
+          <select value={pointF} onChange={e => setPointF(e.target.value)}>
+            <option value="all">ทุกจุด</option><option value="sub_warehouse">คลังยาย่อย</option><option value="er_cabinet">ตู้ ER</option>
+          </select></div>
+        <div><label style={{display: "flex", gap: "6px", alignItems: "center", cursor: "pointer"}}>
+          <input type="checkbox" style={{width: "auto"}} checked={showAll} onChange={e => setShowAll(e.target.checked)} /> แสดงย้อนหลังทั้งหมด</label>
+          <div className="sub" style={{margin: 0, fontSize: "0.8rem"}}>{showAll ? "ทั้งหมดที่บันทึกไว้" : `ค่าเริ่มต้น: ตั้งแต่ 1 ${TH_MONTH[cutoff.getMonth()]}`}</div></div>
+      </div>
+
+      {loadErr && <div className="status err">{loadErr}</div>}
+      {!history && !loadErr && <div className="loading"><span className="spinner"></span> กำลังโหลดรายการเบิก...</div>}
+      {history && (
+        <div className="scroll-table" style={{maxHeight: "340px", marginTop: "10px"}}>
+          <table>
+            <thead><tr><th>วันที่เบิก</th><th>จุดเบิก</th><th>รายการยา</th><th>HN</th><th>จำนวน</th><th>Lot ที่ตัด</th><th>ผู้เบิก</th><th></th></tr></thead>
+            <tbody>
+              {rows.length === 0 && <tr><td colSpan="8" style={{textAlign: "center", color: "#94a3b8"}}>ไม่พบรายการเบิก</td></tr>}
+              {rows.map(r => (
+                <tr key={r.dispenseId} style={sel && sel.dispenseId === r.dispenseId ? {background: "#e0f2fe"} : {}}>
+                  <td>{r.timestamp}</td><td>{pointLabel(r.storagePoint)}</td><td>{r.itemName}</td>
+                  <td>{r.patientHN} <span style={{color: "#94a3b8"}}>({r.patientType})</span></td>
+                  <td>{r.qty} {r.unit}</td><td>{lotText(r.lotBreakdown)}</td><td>{r.staffName}</td>
+                  <td><button style={{padding: "6px 12px"}} onClick={() => pick(r)}>เลือก</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {sel && (
+        <div className="card" style={{marginTop: "16px", border: "2px solid #0ea5e9"}}>
+          <h2 style={{marginTop: 0}}>ยกเลิกการเบิก / คืนยาที่ไม่ได้ใช้</h2>
+          <div className="summary-bar">
+            <div className="summary-box">รายการยา<b>{sel.itemName}</b></div>
+            <div className="summary-box">HN<b>{sel.patientHN} ({sel.patientType})</b></div>
+            <div className="summary-box">เบิกเมื่อ<b>{sel.timestamp}</b></div>
+            <div className="summary-box">จุดเบิก<b>{pointLabel(sel.storagePoint)}</b></div>
+            <div className="summary-box">จำนวนที่เบิก<b>{sel.qty} {sel.unit}</b></div>
+            <div className="summary-box">Lot ที่ตัดไป<b>{lotText(sel.lotBreakdown)}</b></div>
+          </div>
+
+          <div className="form-row">
+            <div><label>จำนวนที่ผู้ป่วยไม่ได้ใช้ (คืนเข้าคลัง) *</label>
+              <input type="number" min="1" max={sel.qty} value={returnQty} onChange={e => { setReturnQty(e.target.value); setConfirming(false); }} />
+              {!qtyValid && <div className="sub" style={{color: "#dc2626", margin: "4px 0 0"}}>ต้องเป็นจำนวนเต็ม 1 – {sel.qty}</div>}
+            </div>
+          </div>
+          <label>เหตุผล *</label>
+          <div className="toggle-row" style={{marginBottom: "8px"}}>
+            {CANCEL_REASONS.map(x => <button key={x} className={reason === x ? "active" : ""} onClick={() => { setReason(reason === x ? "" : x); setConfirming(false); }}>{x}</button>)}
+          </div>
+          <input value={reasonExtra} placeholder="รายละเอียดเพิ่มเติม / เหตุผลอื่น (ถ้าไม่ได้เลือกด้านบน ต้องกรอกช่องนี้)" onChange={e => { setReasonExtra(e.target.value); setConfirming(false); }} />
+
+          <div className="status" style={{...INFO_BOX, marginTop: "12px"}}>
+            ผลที่จะเกิดขึ้น: {full
+              ? <>ลบรายการเบิกนี้ออกทั้งรายการ (ไม่ปรากฏในรายงานการเบิกใช้และ บ.ย.ส.2/ร.ย.ส.2) และคืน <b>{rq} {sel.unit}</b> เข้า{pointLabel(sel.storagePoint)} ตาม Lot เดิม</>
+              : qtyValid ? <>ลดจำนวนเบิกจาก {sel.qty} เป็น <b>{Number(sel.qty) - rq} {sel.unit}</b> และคืน <b>{rq} {sel.unit}</b> เข้า{pointLabel(sel.storagePoint)} ตาม Lot เดิม</> : "-"}
+            {sel.ys2Status === "pending" && full && <><br/>รายการนี้ยังค้างรับใบ ย.ส.2/ว.จ.2 — เมื่อยกเลิกแล้วจะไม่มีการแจ้งเตือนติดตามใบอีก</>}
+          </div>
+          {prevMonth && (
+            <div className="status" style={{...WARN_BOX, marginTop: "8px"}}>
+              ⚠️ การเบิกนี้อยู่ในเดือน<b>{TH_MONTH[selTime.getMonth()]} {selTime.getFullYear() + 543}</b> — รายงานของเดือนนั้นจะเปลี่ยน (ระบบปรับยอดยกมาต้นเดือนถัดไปให้อัตโนมัติ)
+              ถ้าได้พิมพ์/ส่งรายงาน บ.ย.ส.2 หรือ ร.ย.ส.2 ของเดือนนั้นไปแล้ว ต้องพิมพ์ฉบับใหม่ — และถ้าเคยกำหนดยอดยกมาเองไว้ ให้ตรวจสอบยอดยกมาอีกครั้ง
+            </div>
+          )}
+
+          {!confirming ? (
+            <div className="row-actions" style={{marginTop: "14px", display: "flex", gap: "8px"}}>
+              <button disabled={!qtyValid || !fullReason} onClick={() => setConfirming(true)}>ดำเนินการต่อ</button>
+              <button style={{background: "#e2e8f0", color: "#334155", boxShadow: "none"}} onClick={() => setSel(null)}>ยกเลิก</button>
+            </div>
+          ) : (
+            <div className="status" style={{...WARN_BOX, marginTop: "14px"}}>
+              ยืนยันยกเลิกการเบิก <b>{sel.itemName}</b> HN {sel.patientHN} คืน <b>{rq} {sel.unit}</b>? — การดำเนินการนี้ย้อนกลับไม่ได้ (มีบันทึกในประวัติธุรกรรมเป็นหลักฐาน)
+              <div style={{display: "flex", gap: "8px", marginTop: "10px"}}>
+                <button className="danger" disabled={saving} onClick={submit}>{saving ? "กำลังบันทึก..." : "ยืนยันยกเลิกการเบิก"}</button>
+                <button style={{background: "#e2e8f0", color: "#334155", boxShadow: "none"}} disabled={saving} onClick={() => setConfirming(false)}>กลับไปแก้ไข</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+
+      <LegacyReturnLinker performedBy={performedBy} history={history} onDone={load} />
+
+      <DispenseCancelLog refreshKey={logKey} />
+
+    </div>
+  );
+}
+
+/* สมุดบันทึกเหตุการณ์ยกเลิกการเบิก — ดูย้อนหลังได้ แต่ไม่มีผลต่อยอดคลัง/รายงาน */
+const MODE_TAG = { full: { t: "ยกเลิกทั้งรายการ", bg: "#fee2e2", c: "#991b1b" }, partial: { t: "คืนบางส่วน", bg: "#fef3c7", c: "#92400e" } };
+function DispenseCancelLog({ refreshKey }) {
+  const [rows, setRows] = useState(null);
+  const [err, setErr] = useState("");
+  const [q, setQ] = useState("");
+  const [month, setMonth] = useState("all");
+  const [open, setOpen] = useState({});
+  useEffect(() => {
+    setRows(null); setErr("");
+    fetch(`${API_URL}?action=getDispenseCancellations&limit=2000&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(r => r.json()).then(d => d.success ? setRows(d.data || []) : setErr(d.error || "โหลดไม่สำเร็จ"))
+      .catch(e => setErr("เชื่อมต่อไม่สำเร็จ: " + e.message));
+  }, [refreshKey]);
+
+  const ym = (s) => { const d = parseDMYHM(s); return d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}` : ""; };
+  const months = Array.from(new Set((rows || []).map(r => ym(r.cancelledAt)).filter(Boolean))).sort().reverse();
+  const list = (rows || []).filter(r => {
+    if (month !== "all" && ym(r.cancelledAt) !== month) return false;
+    if (q.trim()) {
+      const k = q.trim().toLowerCase();
+      return [r.patientHN, r.itemName, r.cancelledBy, r.dispensedBy, r.reason].some(v => String(v || "").toLowerCase().includes(k));
+    }
+    return true;
+  });
+  const lots = (l) => (l && l.length) ? l.map(u => `${u.lot || "-"}${u.expiryDate ? ` (Exp ${u.expiryDate})` : ""} ×${u.qty}`).join(", ") : "-";
+
+  return (
+    <div className="card" style={{marginTop: "20px"}}>
+      <h2 style={{marginTop: 0}}>📒 บันทึกเหตุการณ์ยกเลิกการเบิก {rows ? `(${list.length})` : ""}</h2>
+      <div className="sub">หลักฐานทุกครั้งที่มีการยกเลิก/คืนยาที่เบิกให้ผู้ป่วยไปแล้ว — เก็บข้อมูลการเบิกเดิมครบ (เบิกเมื่อไร ใครเบิก HN จำนวน Lot) และการยกเลิก (เมื่อไร ใคร เหตุผล คืนเข้า Lot ไหน) · ข้อมูลส่วนนี้ <b>ไม่ถูกนำไปคำนวณ</b> ยอดคงคลังหรือรายงาน บ.ย.ส.2 / ร.ย.ส.2</div>
+      <div className="form-row" style={{alignItems: "end"}}>
+        <div style={{flex: 2}}><label>ค้นหา (HN / ชื่อยา / ผู้บันทึก / เหตุผล)</label><input value={q} onChange={e => setQ(e.target.value)} /></div>
+        <div><label>เดือนที่ยกเลิก</label>
+          <select value={month} onChange={e => setMonth(e.target.value)}>
+            <option value="all">ทุกเดือน</option>
+            {months.map(m => { const [y, mo] = m.split("-"); return <option key={m} value={m}>{TH_MONTH[+mo - 1]} {+y + 543}</option>; })}
+          </select></div>
+      </div>
+      {err && <div className="status err">{err}</div>}
+      {!rows && !err && <div className="loading"><span className="spinner"></span> กำลังโหลด...</div>}
+      {rows && (
+        <div className="scroll-table" style={{maxHeight: "420px", marginTop: "10px"}}>
+          <table>
+            <thead><tr><th>ยกเลิกเมื่อ</th><th>รายการยา</th><th>HN</th><th>เบิกเมื่อ</th><th>เบิก → คืน</th><th>ประเภท</th><th>ผู้ยกเลิก</th><th>เหตุผล</th></tr></thead>
+            <tbody>
+              {list.length === 0 && <tr><td colSpan="8" style={{textAlign: "center", color: "#94a3b8"}}>ยังไม่มีบันทึก</td></tr>}
+              {list.map(r => {
+                const tag = MODE_TAG[r.mode] || { t: r.mode, bg: "#e2e8f0", c: "#334155" };
+                const isOpen = !!open[r.cancelId];
+                return (
+                  <React.Fragment key={r.cancelId}>
+                    <tr style={{cursor: "pointer"}} onClick={() => setOpen(o => ({ ...o, [r.cancelId]: !o[r.cancelId] }))} title="คลิกเพื่อดูรายละเอียด">
+                      <td><span style={{color: "#94a3b8"}}>{isOpen ? "▼" : "▶"}</span> {r.cancelledAt}</td>
+                      <td>{r.itemName}</td><td>{r.patientHN || "-"} {r.patientType ? <span style={{color: "#94a3b8"}}>({r.patientType})</span> : null}</td>
+                      <td>{r.dispensedAt || "-"}</td>
+                      <td>{r.originalQty} → คืน <b>{r.returnedQty}</b> {r.unit}</td>
+                      <td><span className="reason-tag" style={{background: tag.bg, color: tag.c}}>{tag.t}</span></td>
+                      <td>{r.cancelledBy}</td><td style={{maxWidth: "260px"}}>{r.reason}</td>
+                    </tr>
+                    {isOpen && (
+                      <tr><td colSpan="8" style={{background: "#f8fafc", fontSize: "0.88rem", lineHeight: 1.7}}>
+                        <b>การเบิกเดิม:</b> {r.dispensedAt || "ไม่ทราบเวลา"} · {pointLabel(r.storagePoint)} · เบิกโดย {r.dispensedBy || "-"} · HN {r.patientHN || "-"} ({r.patientType || "-"}) · {r.originalQty} {r.unit}{r.ys2Status ? ` · ใบ ย.ส.2: ${r.ys2Status === "received" ? "รับแล้ว" : r.ys2Status === "pending" ? "ค้างรับ" : r.ys2Status}` : ""}<br/>
+                        <b>การยกเลิก:</b> {r.cancelledAt} โดย {r.cancelledBy} · {r.sourceLabel} · คืน {r.returnedQty} {r.unit} เข้า Lot {lots(r.returnedLots)} · คงเหลือในรายการเบิก {r.remainingQty} {r.unit}<br/>
+                        <b>เหตุผล:</b> {r.reason}
+                        {r.linkedReturnTxId && <><br/><b>อ้างอิงรายการรับคืนเดิม:</b> {r.linkedReturnTxId}</>}
+                        {r.dispenseNotes && <><br/><b>หมายเหตุการเบิกเดิม:</b> {r.dispenseNotes}</>}
+                        <br/><span style={{color: "#94a3b8"}}>Dispense ID: {r.dispenseId || "-"} · Cancel ID: {r.cancelId}</span>
+                      </td></tr>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* เชื่อมรายการ "รับคืนยาจากผู้ป่วย" ที่บันทึกไว้แบบเดิม ให้กลายเป็นการยกเลิกการเบิกต้นทาง */
+function LegacyReturnLinker({ performedBy, history, onDone }) {
+  const [returns, setReturns] = useState(null);
+  const [active, setActive] = useState(null);   // รายการรับคืนที่กำลังเชื่อม
+  const [pickId, setPickId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState(null);
+
+  const load = () => {
+    fetch(`${API_URL}?action=getRecentPatientReturns&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(r => r.json()).then(d => setReturns(d.success ? (d.data || []).filter(x => !x.cancelled) : []))
+      .catch(() => setReturns([]));
+  };
+  useEffect(load, []);
+  if (!returns || returns.length === 0) return null;
+
+  const candidates = active ? (history || []).filter(h => {
+    const ht = parseDMYHM(h.timestamp), rt = parseDMYHM(active.timestamp);
+    return String(h.itemCode).trim() === String(active.itemCode).trim() && h.storagePoint === "sub_warehouse"
+      && Number(h.qty) >= Number(active.qty) && (!ht || !rt || ht <= rt);
+  }) : [];
+
+  const submit = async () => {
+    setSaving(true); setStatus(null);
+    try {
+      const res = await fetch(API_URL, { method: "POST", body: JSON.stringify({
+        token: (window.NARCOTICS_SESSION||{}).token, action: "linkPatientReturnToDispense",
+        returnTxId: active.transactionId, dispenseId: pickId, performedBy
+      }) });
+      const data = await res.json();
+      if (data.success) {
+        setStatus({ ok: true, msg: `แปลงเรียบร้อย — ยกเลิกการเบิก ${data.itemName} จำนวน ${data.returnedQty} แล้ว (ยอดคงคลังเท่าเดิม แต่รายการเบิกถูกนำออกจากรายงาน)` });
+        setActive(null); setPickId(""); load(); onDone && onDone();
+      } else setStatus({ ok: false, msg: data.error });
+    } catch (e) { setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + e.message }); }
+    setSaving(false);
+  };
+
+  return (
+    <div className="card" style={{marginTop: "20px", background: "#f8fafc"}}>
+      <h2 style={{marginTop: 0}}>รายการรับคืนยาแบบเดิมที่ยังไม่ได้ยกเลิกการเบิก ({returns.length})</h2>
+      <div className="sub">รายการเหล่านี้บันทึกผ่าน "รับคืนยาจากผู้ป่วย" แบบเดิม ซึ่งเพิ่มยอดคลังแต่รายการเบิกยังอยู่ในรายงาน — กด "เชื่อมกับรายการเบิก" เพื่อแปลงเป็นการยกเลิกการเบิก (ยอดคงคลังไม่เปลี่ยน)</div>
+      <div className="scroll-table" style={{maxHeight: "260px"}}>
+        <table>
+          <thead><tr><th>วันที่รับคืน</th><th>รายการยา</th><th>จำนวน</th><th>Lot</th><th>ผู้บันทึก</th><th>หมายเหตุ</th><th></th></tr></thead>
+          <tbody>
+            {returns.map(r => (
+              <tr key={r.transactionId} style={active && active.transactionId === r.transactionId ? {background: "#e0f2fe"} : {}}>
+                <td>{r.timestamp}</td><td>{r.itemName}</td><td>{r.qty}</td><td>{r.lot || "-"}</td><td>{r.performedBy}</td><td>{r.notes}</td>
+                <td><button style={{padding: "6px 12px", whiteSpace: "nowrap"}} onClick={() => { setActive(r); setPickId(""); setStatus(null); }}>เชื่อมกับรายการเบิก</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {active && (
+        <div style={{marginTop: "12px"}}>
+          <label>เลือกรายการเบิกต้นทางของยาที่รับคืน ({active.itemName} {active.qty} หน่วย, รับคืน {active.timestamp})</label>
+          {!history ? <div className="loading"><span className="spinner"></span> กำลังโหลด...</div> :
+            candidates.length === 0 ? <div className="status err">ไม่พบรายการเบิกจากคลังยาย่อยของยานี้ ก่อนวันที่รับคืน ที่จำนวนเบิก ≥ {active.qty} (ค้นจากประวัติการเบิกล่าสุด 1,500 รายการ)</div> :
+            <select value={pickId} onChange={e => setPickId(e.target.value)}>
+              <option value="">— เลือกรายการเบิก —</option>
+              {candidates.map(h => <option key={h.dispenseId} value={h.dispenseId}>{h.timestamp} · HN {h.patientHN} ({h.patientType}) · เบิก {h.qty} {h.unit} · Lot {lotText(h.lotBreakdown)} · {h.staffName}</option>)}
+            </select>}
+          <div style={{display: "flex", gap: "8px", marginTop: "10px"}}>
+            <button className="danger" disabled={!pickId || saving} onClick={submit}>{saving ? "กำลังบันทึก..." : "ยืนยันแปลงเป็นยกเลิกการเบิก"}</button>
+            <button style={{background: "#e2e8f0", color: "#334155", boxShadow: "none"}} disabled={saving} onClick={() => setActive(null)}>ปิด</button>
+          </div>
+        </div>
+      )}
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+    </div>
+  );
+}
+
+function App() {
+  const [tab, setTab] = useState("entry");
+  const session = window.NARCOTICS_SESSION || {};
+  const staffName = session.displayName;
+  const isAdmin = session.role === "admin";
+
+  return (
+    <div className="app">
+      <div className="card">
+        <h1>เบิกยาให้ผู้ป่วยเฉพาะราย — Dispensing Entry</h1>
+        <div className="sub">คลังยาย่อย / ตู้ยาเสพติด ER นอกเวลา</div>
+        <div className="sub" style={{marginTop: "-8px"}}>
+          ผู้เบิก/บันทึก: <b style={{color: "#102a43"}}>{session.displayName}</b> ({session.username}) — ใช้บัญชีที่เข้าสู่ระบบเป็นผู้ลงบันทึกโดยอัตโนมัติ
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="tab-bar">
+          <button className={tab === "entry" ? "active" : ""} onClick={() => setTab("entry")}><Icon name="edit" size={15} /> บันทึกการเบิกยา</button>
+          <button className={tab === "history" ? "active" : ""} onClick={() => setTab("history")}><Icon name="history" size={15} /> ประวัติการจ่ายยา / ติดตามใบ ย.ส.2</button>
+          <button className={tab === "report" ? "active" : ""} onClick={() => setTab("report")}><Icon name="chart" size={15} /> รายงานการเบิกจ่าย</button>
+          {isAdmin && <button className={tab === "cancel" ? "active" : ""} onClick={() => setTab("cancel")}><Icon name="undo" size={15} /> ยกเลิกการเบิก / คืนยาที่ผู้ป่วยไม่ได้ใช้</button>}
+        </div>
+        {tab === "entry" && <DispenseEntryPanel staffName={staffName} />}
+        {tab === "history" && <HistoryPanel />}
+        {tab === "report" && <ReportPanel />}
+        {tab === "cancel" && isAdmin && <CancelDispensePanel performedBy={staffName} />}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>

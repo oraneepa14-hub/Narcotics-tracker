@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>คลังยาเสพติด/วัตถุออกฤทธิ์ 3 จุด — Stock Ledger</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; overflow-x: hidden; font-size: 16px; }
+  body { zoom: 0.92; }
+  @media (max-width: 900px) { body { zoom: 1; } }
+  body { font-family: 'Sarabun', 'Noto Sans Thai', sans-serif; margin: 0; overflow-x: hidden; background: radial-gradient(circle at 6% 15%, rgba(18,147,159,0.08), transparent 42%), radial-gradient(circle at 95% 12%, rgba(183,134,42,0.07), transparent 40%), radial-gradient(circle at 12% 92%, rgba(26,74,122,0.07), transparent 42%), radial-gradient(circle at 90% 90%, rgba(14,124,134,0.07), transparent 42%), #f8fafc; background-attachment: fixed; }
+  .app { width: 100%; max-width: 100%; margin: 0; padding: 28px clamp(20px, 3vw, 56px) 48px; box-sizing: border-box; }
+  .card { background: #fff; border-radius: 14px; padding: 16px 20px; box-shadow: 0 2px 10px rgba(11,36,64,0.08); margin-bottom: 12px; }
+  h1 { font-size: 1.25rem; color: #102a43; margin: 0 0 4px; }
+  h2 { font-size: 1rem; color: #102a43; margin: 0 0 8px; }
+  .sub { color: #777; font-size: 0.9rem; margin-bottom: 16px; }
+  label { display: block; font-size: 0.9rem; color: #444; margin: 10px 0 4px; }
+  select, input, textarea { padding: 9px 10px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 0.95rem; box-sizing: border-box; font-family: inherit; width: 100%; transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+  select:focus, input:focus, textarea:focus { outline: none; border-color: #0EA5E9; box-shadow: 0 0 0 3px rgba(14,165,233,0.16); }
+  button { padding: 10px 16px; background: #0EA5E9; color: #fff; border: none; border-radius: 10px; font-size: 0.95rem; cursor: pointer; transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease; }
+  button:hover:not(:disabled) { background: #0284C7; box-shadow: 0 4px 12px rgba(14,165,233,0.3); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { background: #ccc; cursor: not-allowed; }
+  .status { margin-top: 12px; padding: 10px; border-radius: 8px; font-size: 0.9rem; }
+  .ok { background: #dcfce7; color: #166534; }
+  .err { background: #fee2e2; color: #991b1b; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th, td { padding: 6px; border-bottom: 1px solid #eee; text-align: left; }
+  th { color: #666; font-weight: 600; font-size: 0.78rem; }
+  .tab-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab-bar button { background: #eef4f8; color: #102a43; }
+  .tab-bar button.active { background: #e0f2fe; color: #0284C7; }
+  .point-tab-bar { display: flex; gap: 6px; margin-bottom: 12px; }
+  .point-tab-bar button { background: #f3f4f6; color: #555; padding: 6px 12px; font-size: 0.85rem; }
+  .point-tab-bar button.active { background: #0284C7; color: #fff; }
+  .scroll-table { max-height: min(620px, 64vh); overflow: auto; border: 1px solid #eee; border-radius: 8px; }
+
+  .lot-parent { background: #f1f7fb; }
+  .lot-parent .chev { display: inline-block; width: 18px; color: #0284C7; cursor: pointer; user-select: none; }
+  .lot-child { background: #fafcfe; }
+  @media (max-width: 700px) { .table-wrap tr.lot-child { margin-left: 14px; } }
+  @media (max-width: 700px) {
+    .table-wrap table, .table-wrap thead, .table-wrap tbody, .table-wrap th, .table-wrap td, .table-wrap tr { display: block; }
+    .table-wrap thead { display: none; }
+    .table-wrap tr { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+    .table-wrap td { border-bottom: none; padding: 6px 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .table-wrap td::before {
+      content: attr(data-label); font-size: 0.72rem; font-weight: 700; color: #829ab1;
+      text-transform: uppercase; letter-spacing: 0.3px; flex-shrink: 0; min-width: 110px;
+    }
+  }
+  .loading { text-align: center; color: #888; padding: 20px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .summary-bar { display: flex; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+  .summary-box { background: #f5f3ff; border-radius: 10px; padding: 10px 16px; font-size: 0.85rem; color: #102a43; }
+  .summary-box b { font-size: 1.1rem; display: block; }
+
+  .required-mark { color: #ef4444; font-weight: 800; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .spinner { width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(14,165,233,0.25); border-top-color: #0EA5E9; animation: spin 0.7s linear infinite; display: inline-block; flex-shrink: 0; }
+  .loading-row { display: inline-flex; align-items: center; gap: 8px; color: #0284C7; font-size: 0.85rem; }
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .modal-box { background: #fff; border-radius: 14px; padding: 24px; max-width: 420px; width: 90%; text-align: left; }
+  .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  /* ป้ายสถานะวันคงเหลือก่อนหมดอายุ */
+  .exp-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; border: 1px solid transparent; }
+  .exp-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+  .exp-sub { display: block; font-size: 0.72rem; color: #829ab1; margin-top: 2px; white-space: nowrap; }
+  .exp-expired { background: #7f1d1d; color: #fff; }
+  .exp-crit { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+  .exp-warn { background: #ffedd5; color: #c2410c; border-color: #fed7aa; }
+  .exp-watch { background: #fef9c3; color: #a16207; border-color: #fde68a; }
+  .exp-ok { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+  .exp-none { background: #f1f5f9; color: #64748b; border-color: #e2e8f0; }
+  .exp-legend { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.8rem; color: #627d98; margin: 0 0 10px; }
+  .toggle-row { display: flex; gap: 3px; margin-top: 4px; background: #f1f5f9; border-radius: 999px; padding: 3px; flex-wrap: wrap; }
+  .toggle-row button { flex: 1; background: transparent; color: #64748b; box-shadow: none; border-radius: 999px; padding: 8px 14px; font-weight: 500; }
+  .toggle-row button:hover:not(.active):not(:disabled) { background: rgba(255,255,255,0.6); box-shadow: none; }
+  .toggle-row button.active { background: #fff; color: #0284C7; font-weight: 700; box-shadow: 0 2px 6px rgba(15,23,42,0.12); }
+  .toggle-row button:disabled { background: transparent; color: #cbd5e1; }
+  .reason-tag { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+  .reason-tag.stock_out_expired { background: #fef3c7; color: #92400e; }
+  .reason-tag.stock_out_damaged { background: #fee2e2; color: #991b1b; }
+  .reason-tag.stock_out_loan { background: #e0f2fe; color: #075985; }
+  button.danger { background: #fee2e2; color: #991b1b; }
+  button.danger:hover:not(:disabled) { background: #fecaca; box-shadow: none; }
+</style>
+<script>
+(function() {
+  var REQUIRED_ROLES = ["admin"];
+  var session = null;
+  try { session = JSON.parse(localStorage.getItem("narcoticsSession")); } catch (e) {}
+  var now = new Date();
+  if (!session || !session.token || !session.expiresAt || new Date(session.expiresAt) < now) {
+    localStorage.removeItem("narcoticsSession");
+    window.location.href = "index.html";
+  } else if (REQUIRED_ROLES.indexOf(session.role) === -1) {
+    window.location.href = "index.html";
+  } else {
+    window.NARCOTICS_SESSION = session;
+  }
+})();
+</script>
+</head>
+<body>
+<div id="narcoticsTopbar" style="display:flex;align-items:center;justify-content:flex-end;gap:12px;background:#102a43;padding:9px 22px;width:100%;box-sizing:border-box;font-family:'Sarabun','Noto Sans Thai',sans-serif;font-size:0.85rem;color:#cbd5e1;border-bottom:1px solid #1c3a54;">
+  <a href="index.html" style="color:#ffffff;text-decoration:none;font-weight:600;margin-right:auto;">&larr; กลับหน้าหลัก</a>
+  <span>เข้าสู่ระบบในนาม <b id="narcoticsUserName" style="color:#ffffff;"></b></span>
+  <span id="narcoticsUserRole" style="background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.2);padding:2px 10px;border-radius:6px;font-size:0.78rem;"></span>
+  <button onclick="narcoticsLogout()" style="background:transparent;color:#fca5a5;border:1px solid rgba(252,165,165,0.4);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:0.8rem;">ออกจากระบบ</button>
+</div>
+<script>
+  (function() {
+    var s = window.NARCOTICS_SESSION;
+    if (!s) return;
+    document.getElementById("narcoticsUserName").textContent = s.displayName || s.username;
+    document.getElementById("narcoticsUserRole").textContent = s.role === "admin" ? "ผู้ดูแลระบบ" : "ผู้ปฏิบัติงาน";
+  })();
+  function narcoticsLogout() {
+    var s = window.NARCOTICS_SESSION;
+    localStorage.removeItem("narcoticsSession");
+    if (s && s.token && typeof API_URL !== "undefined") {
+      fetch(API_URL, { method: "POST", body: JSON.stringify({ token: (window.NARCOTICS_SESSION||{}).token,  action: "logout", token: s.token }) }).catch(function(){});
+    }
+    window.location.href = "index.html";
+  }
+</script>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+/* ---------------- ช่องวันหมดอายุ: เลือกจากปฏิทินได้ หรือพิมพ์เองแบบ DD/MM/YYYY ก็ได้ ---------------- */
+function ExpiryDateField({ value, onChange, placeholder }) {
+  const toDDMMYYYY = (isoDate) => {
+    if (!isoDate) return "";
+    const [y, m, d] = isoDate.split("-");
+    return `${d}/${m}/${y}`;
+  };
+  return (
+    <div style={{display: "flex", gap: "6px", alignItems: "stretch"}}>
+      <input
+        style={{flex: 1}}
+        value={value || ""}
+        onChange={e => onChange(e.target.value)}
+        placeholder={placeholder || "DD/MM/YYYY เช่น 31/01/2027"}
+      />
+      <input
+        type="date"
+        lang="en-GB"
+        onChange={e => onChange(toDDMMYYYY(e.target.value))}
+        title="เลือกวันจากปฏิทิน"
+        style={{width: "46px", padding: "9px 4px", flexShrink: 0, textAlign: "center"}}
+      />
+    </div>
+  );
+}
+
+// URL ของ Apps Script Web App
+const API_URL = "https://script.google.com/macros/s/AKfycbxpNAS-o0fcxYeCorsy6vRI6XkfFeWOEfBLRZ2VbMcHANn2ijkKWhNa92EwCp5aotv5jw/exec";
+
+const STORAGE_POINTS = [
+  { value: "main_warehouse", label: "คลังยาใหญ่" },
+  { value: "sub_warehouse", label: "คลังยาย่อย" },
+  { value: "er_cabinet", label: "ตู้ยาเสพติด ER นอกเวลา" }
+];
+const pointLabel = (v) => (STORAGE_POINTS.find(p => p.value === v) || {}).label || v;
+
+// เรียงรายการยาตามรหัส INVs (ItemCode) จากน้อยไปมาก — เทียบแบบตัวเลขถ้าเป็นตัวเลขได้ทั้งคู่ ไม่งั้นเทียบแบบข้อความ
+const byItemCode = (a, b) => {
+  const na = Number(a.itemCode), nb = Number(b.itemCode);
+  if (!isNaN(na) && !isNaN(nb)) return na - nb;
+  return String(a.itemCode).localeCompare(String(b.itemCode));
+};
+
+function fmt(n) {
+  if (n === "" || n === undefined || n === null) return "-";
+  const num = Number(n);
+  return isNaN(num) ? n : num.toLocaleString();
+}
+
+/* ---------------- สถานะวันคงเหลือก่อนหมดอายุ (นับจากวันนี้ถึงวันหมดอายุ) ---------------- */
+// เกณฑ์ (วัน) — ปรับได้ที่นี่ที่เดียว
+const EXPIRY_LEVELS = [
+  { key: "crit", max: 90, label: "≤ 90 วัน" },
+  { key: "warn", max: 180, label: "91–180 วัน" },
+  { key: "watch", max: 365, label: "181–365 วัน" }
+];
+function parseExpiry(ddmmyyyy) {
+  const m = String(ddmmyyyy || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!m) return null;
+  const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+  return isNaN(d.getTime()) ? null : d;
+}
+function expiryStatus(ddmmyyyy) {
+  const exp = parseExpiry(ddmmyyyy);
+  if (!exp) return { key: "none", days: null, text: "ไม่ระบุวันหมดอายุ", sub: "" };
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((exp - today) / 86400000);
+  if (days < 0) return { key: "expired", days, text: "หมดอายุแล้ว", sub: `เกินมา ${(-days).toLocaleString()} วัน` };
+  if (days === 0) return { key: "expired", days, text: "หมดอายุวันนี้", sub: "" };
+  // แปลงเป็น ปี/เดือน แบบปฏิทิน ไว้อ่านง่าย
+  let months = (exp.getFullYear() - today.getFullYear()) * 12 + (exp.getMonth() - today.getMonth());
+  if (exp.getDate() < today.getDate()) months -= 1;
+  const y = Math.floor(months / 12), mo = months % 12;
+  const ym = months >= 1 ? `≈ ${y > 0 ? `${y} ปี ` : ""}${mo > 0 ? `${mo} เดือน` : ""}`.trim() : "";
+  const level = EXPIRY_LEVELS.find(l => days <= l.max);
+  return { key: level ? level.key : "ok", days, text: `เหลือ ${days.toLocaleString()} วัน`, sub: ym };
+}
+function ExpiryTag({ expiryDate, note }) {
+  const st = expiryStatus(expiryDate);
+  return (
+    <span title={st.days === null ? "" : `หมดอายุ ${expiryDate} — ${st.text}${st.sub ? " (" + st.sub + ")" : ""}`}>
+      <span className={`exp-tag exp-${st.key}`}>{st.text}</span>
+      {(st.sub || note) && <span className="exp-sub">{[st.sub, note].filter(Boolean).join(" · ")}</span>}
+    </span>
+  );
+}
+
+const DRUG_TYPE_OPTIONS = [
+  { value: "narcotic_2", label: "1) ยาเสพติดประเภท 2" },
+  { value: "psychotropic_2", label: "2) วัตถุออกฤทธิ์ต่อจิตประสาทประเภท 2" }
+];
+const drugTypeLabel = (v) => (DRUG_TYPE_OPTIONS.find(o => o.value === v) || {}).label || (v ? v : "-");
+
+/**
+ * ช่องค้นหาชื่อยาจากฐานข้อมูลยา (DrugMaster) — เลือกแล้ว auto-fill รหัส/หน่วย/ราคา/ประเภทยา
+ * ใช้ <datalist> เพื่อให้พิมพ์ค้นหาได้ (ยังพิมพ์ชื่อ/รหัสเองได้ถ้าไม่มีในฐานข้อมูล)
+ */
+function DrugMasterPicker({ onSelect, listId }) {
+  const [drugList, setDrugList] = useState(null);
+  const [query, setQuery] = useState("");
+  const [matched, setMatched] = useState(null);
+
+  useEffect(() => {
+    fetch(`${API_URL}?action=getDrugMaster&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(res => res.json())
+      .then(data => setDrugList(data.success ? data.data : []))
+      .catch(() => setDrugList([]));
+  }, []);
+
+  const handleChange = (val) => {
+    setQuery(val);
+    const found = (drugList || []).find(d => d.itemName === val || d.itemCode === val);
+    setMatched(found || null);
+    if (found) onSelect(found);
+  };
+
+  return (
+    <div style={{marginBottom: "12px"}}>
+      <label>ค้นหาชื่อยา (จากฐานข้อมูลยา) — เลือกแล้วจะเติมรหัส/หน่วย/ราคาให้อัตโนมัติ</label>
+      <input
+        list={listId}
+        value={query}
+        onChange={e => handleChange(e.target.value)}
+        placeholder={drugList === null ? "กำลังโหลดฐานข้อมูลยา..." : "พิมพ์ชื่อยาหรือรหัสยา..."}
+      />
+      <datalist id={listId}>
+        {(drugList || []).map(d => <option key={d.itemCode} value={d.itemName} />)}
+      </datalist>
+      {matched && (
+        <div className="sub" style={{marginTop: "4px"}}>
+          รหัส: {matched.itemCode} · หน่วย: {matched.unit || "-"} · ราคา: {fmt(matched.unitValue)} · ประเภท: {drugTypeLabel(matched.drugType)}
+        </div>
+      )}
+      {drugList && drugList.length === 0 && (
+        <div className="sub" style={{marginTop: "4px"}}>ยังไม่มีข้อมูลในฐานข้อมูลยา — เพิ่มได้ที่หน้า admin-stock.html แท็บ "ฐานข้อมูลยา"</div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- ภาพรวมคลังยา (View All) ---------------- */
+function ViewAllPanel() {
+  const [items, setItems] = useState(null);
+  const [pointFilter, setPointFilter] = useState("all");
+  const [hideZero, setHideZero] = useState(true);
+  const [status, setStatus] = useState(null);
+  const isAdmin = (window.NARCOTICS_SESSION || {}).role === "admin";
+  const [editRow, setEditRow] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [deletingKey, setDeletingKey] = useState(null);
+
+  const load = () => {
+    setItems(null);
+    fetch(`${API_URL}?action=getStockLedgerAll&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) setItems(data.data);
+        else { setStatus({ ok: false, msg: data.error }); setItems([]); }
+      })
+      .catch(err => { setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message }); setItems([]); });
+  };
+
+  useEffect(load, []);
+
+  const saveEdit = async () => {
+    setSaving(true);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          token: (window.NARCOTICS_SESSION||{}).token,
+          action: "editStockLedgerRow",
+          rowId: editRow.rowId,
+          currentQty: editRow.currentQty,
+          maxRate: editRow.maxRate,
+          lot: editRow.lot,
+          expiryDate: editRow.expiryDate,
+          unitValue: editRow.unitValue,
+          updatedBy: (window.NARCOTICS_SESSION||{}).displayName
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatus({ ok: true, msg: "แก้ไขข้อมูลคงคลังเรียบร้อยแล้ว" });
+        setEditRow(null);
+        load();
+      } else {
+        setStatus({ ok: false, msg: data.error });
+      }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setSaving(false);
+  };
+
+  const deleteRow = async (it) => {
+    const key = it.rowId;
+    if (!window.confirm(`ยืนยันลบรายการ "${it.itemName}" (Lot: ${it.lot || "-"}) ทิ้งทั้งแถวใช่ไหม? การกระทำนี้ย้อนกลับไม่ได้`)) return;
+    setDeletingKey(key);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          token: (window.NARCOTICS_SESSION||{}).token,
+          action: "deleteStockLedgerRow",
+          rowId: it.rowId,
+          deletedBy: (window.NARCOTICS_SESSION||{}).displayName
+        })
+      });
+      const data = await res.json();
+      if (data.success) { setStatus({ ok: true, msg: "ลบรายการเรียบร้อยแล้ว" }); load(); }
+      else { setStatus({ ok: false, msg: data.error }); }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setDeletingKey(null);
+  };
+
+  // สรุปจำนวนรวมของแต่ละรายการยา จากทั้ง 3 คลังรวมกัน
+  const groupedByItem = React.useMemo(() => {
+    const map = {};
+    (items || []).forEach(it => {
+      if (!map[it.itemCode]) {
+        map[it.itemCode] = {
+          itemCode: it.itemCode, itemName: it.itemName, unit: it.unit,
+          main_warehouse: 0, sub_warehouse: 0, er_cabinet: 0, totalValue: 0
+        };
+      }
+      map[it.itemCode][it.storagePoint] = (map[it.itemCode][it.storagePoint] || 0) + (Number(it.currentQty) || 0);
+      map[it.itemCode].totalValue += (Number(it.totalValue) || 0);
+    });
+    return Object.values(map).sort(byItemCode);
+  }, [items]);
+
+  const allFiltered = (items || []).filter(it => it.storagePoint === pointFilter).sort(byItemCode);
+  const isAllView = pointFilter === "all";
+  const groupTotalQty = (g) => (g.main_warehouse || 0) + (g.sub_warehouse || 0) + (g.er_cabinet || 0);
+  const filtered = hideZero ? allFiltered.filter(it => Number(it.currentQty) !== 0) : allFiltered;
+  const visibleGrouped = hideZero ? groupedByItem.filter(g => groupTotalQty(g) !== 0) : groupedByItem;
+  const hiddenCount = isAllView
+    ? groupedByItem.length - visibleGrouped.length
+    : allFiltered.length - filtered.length;
+  const totalValue = isAllView
+    ? visibleGrouped.reduce((sum, it) => sum + it.totalValue, 0)
+    : filtered.reduce((sum, it) => sum + (Number(it.totalValue) || 0), 0);
+  const rowCount = isAllView ? visibleGrouped.length : filtered.length;
+
+  // จัดกลุ่มตามรหัส INVs ในตารางแยกตามจุด: ยาหลาย Lot (เฉพาะแถวที่แสดงอยู่) รวมเป็น 1 บรรทัด ดับเบิลคลิกเพื่อกางดูแยก Lot
+  const [expandedCodes, setExpandedCodes] = useState({});
+  const toggleExpand = (code) => setExpandedCodes(prev => ({ ...prev, [code]: !prev[code] }));
+  const perPointGroups = [];
+  if (!isAllView) {
+    const byCode = {};
+    filtered.forEach(it => {
+      if (!byCode[it.itemCode]) { byCode[it.itemCode] = { itemCode: it.itemCode, lots: [] }; perPointGroups.push(byCode[it.itemCode]); }
+      byCode[it.itemCode].lots.push(it);
+    });
+  }
+
+  return (
+    <div>
+      <div className="point-tab-bar">
+        <button className={pointFilter === "all" ? "active" : ""} onClick={() => setPointFilter("all")}>
+          รวมทุกจุด (สรุป)
+        </button>
+        {STORAGE_POINTS.map(p => (
+          <button key={p.value} className={pointFilter === p.value ? "active" : ""} onClick={() => setPointFilter(p.value)}>
+            {p.label}
+          </button>
+        ))}
+        <button
+          onClick={() => setHideZero(h => !h)}
+          style={{marginLeft: "auto", background: hideZero ? "#e6f4ea" : "#eef4f8", color: "#102a43"}}
+          title={hideZero ? "ตอนนี้ซ่อนรายการที่คงเหลือ 0 อยู่ — กดเพื่อแสดงประวัติทั้งหมด" : "ตอนนี้แสดงรายการที่คงเหลือ 0 ด้วย — กดเพื่อซ่อน"}
+        >
+          {hideZero ? "👁 แสดงรายการที่เป็น 0 ด้วย" : "🙈 ซ่อนรายการที่เป็น 0"}
+        </button>
+        <button onClick={load} style={{background: "#eef4f8", color: "#102a43"}}>🔄 รีเฟรช</button>
+      </div>
+
+      {items === null && <div className="loading">กำลังโหลดข้อมูล...</div>}
+
+      {items && (
+        <div className="summary-bar">
+          <div className="summary-box">จำนวนรายการ<b>{rowCount}</b></div>
+          <div className="summary-box">มูลค่ารวม{isAllView ? "ทุกคลัง" : "ทั้งคลัง"}<b>{totalValue.toLocaleString()} บาท</b></div>
+        </div>
+      )}
+
+      {items && hideZero && hiddenCount > 0 && (
+        <div style={{fontSize: 13, color: "#627d98", margin: "4px 0 8px"}}>
+          ซ่อนรายการที่คงเหลือ 0 อยู่ {hiddenCount} รายการ (กด "แสดงรายการที่เป็น 0 ด้วย" เพื่อดูประวัติ Lot ที่เคยผ่านเข้าคลัง)
+        </div>
+      )}
+
+      {items && rowCount === 0 && <div className="loading">{hideZero && hiddenCount > 0 ? "ไม่มีรายการที่มีของคงเหลือ" : "ยังไม่มีรายการยา"}</div>}
+
+      {items && isAllView && visibleGrouped.length > 0 && (
+        <div className="scroll-table table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>รหัส INVs</th>
+                <th>รายชื่อยา</th>
+                <th>หน่วย</th>
+                <th>คลังยาใหญ่</th>
+                <th>คลังยาย่อย</th>
+                <th>ตู้ ER</th>
+                <th>รวมทุกจุด</th>
+                <th>มูลค่ารวม</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleGrouped.map((it, i) => {
+                const total = (it.main_warehouse || 0) + (it.sub_warehouse || 0) + (it.er_cabinet || 0);
+                return (
+                  <tr key={i}>
+                    <td data-label="รหัส INVs">{it.itemCode}</td>
+                    <td data-label="รายชื่อยา">{it.itemName}</td>
+                    <td data-label="หน่วย">{it.unit}</td>
+                    <td data-label="คลังยาใหญ่">{fmt(it.main_warehouse || 0)}</td>
+                    <td data-label="คลังยาย่อย">{fmt(it.sub_warehouse || 0)}</td>
+                    <td data-label="ตู้ ER">{fmt(it.er_cabinet || 0)}</td>
+                    <td data-label="รวมทุกจุด"><b>{fmt(total)}</b></td>
+                    <td data-label="มูลค่ารวม">{fmt(it.totalValue)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {items && !isAllView && filtered.length > 0 && (() => {
+        // สรุปจำนวน Lot ตามสถานะวันคงเหลือ (นับเฉพาะแถวที่แสดงอยู่)
+        const cnt = {};
+        filtered.forEach(it => { const k = expiryStatus(it.expiryDate).key; cnt[k] = (cnt[k] || 0) + 1; });
+        const legendItems = [
+          { key: "expired", label: "หมดอายุแล้ว" },
+          ...EXPIRY_LEVELS.map(l => ({ key: l.key, label: l.label })),
+          { key: "ok", label: "มากกว่า 1 ปี" },
+          { key: "none", label: "ไม่ระบุวันหมดอายุ" }
+        ].filter(x => x.key !== "none" || cnt.none);
+        return (
+          <div className="exp-legend">
+            <span>สถานะวันคงเหลือ (นับจากวันนี้):</span>
+            {legendItems.map(x => <span key={x.key} className={`exp-tag exp-${x.key}`}>{x.label} · {cnt[x.key] || 0} Lot</span>)}
+          </div>
+        );
+      })()}
+
+      {items && !isAllView && filtered.length > 0 && (
+        <div className="scroll-table table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>รหัส INVs</th>
+                <th>รายชื่อยา</th>
+                <th>จำนวนคงเหลือ</th>
+                <th>หน่วย</th>
+                <th>Max rate</th>
+                <th>Lot</th>
+                <th>Expire</th>
+                <th>สถานะ</th>
+                <th>ราคาต่อหน่วย</th>
+                <th>มูลค่ารวม</th>
+                {isAdmin && <th>จัดการ</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {perPointGroups.map(g => {
+                const renderLotRow = (it, i, child) => {
+                  const rowKey = it.rowId || `${g.itemCode}-${i}`;
+                  return (
+                    <tr key={rowKey} className={child ? "lot-child" : ""}>
+                      <td data-label="รหัส INVs">{child ? <span style={{color: "#9aa5b1"}}>↳</span> : it.itemCode}</td>
+                      <td data-label="รายชื่อยา">{child ? "" : it.itemName}</td>
+                      <td data-label="จำนวนคงเหลือ">{fmt(it.currentQty)}</td>
+                      <td data-label="หน่วย">{it.unit}</td>
+                      <td data-label="Max rate">{fmt(it.maxRate)}</td>
+                      <td data-label="Lot">{it.lot}</td>
+                      <td data-label="Expire">{it.expiryDate || ""}</td>
+                      <td data-label="สถานะ"><ExpiryTag expiryDate={it.expiryDate} /></td>
+                      <td data-label="ราคาต่อหน่วย">{fmt(it.unitValue)}</td>
+                      <td data-label="มูลค่ารวม">{fmt(it.totalValue)}</td>
+                      {isAdmin && (
+                        <td data-label="จัดการ">
+                          <div className="row-actions">
+                            <button
+                              className="secondary"
+                              disabled={!it.rowId}
+                              title={!it.rowId ? "รายการนี้ยังไม่มีรหัสประจำแถว — รัน migrateStockLedgerRowIds() ก่อน" : ""}
+                              onClick={() => setEditRow({ ...it })}
+                            >
+                              แก้ไข
+                            </button>
+                            <button
+                              className="danger"
+                              disabled={deletingKey === it.rowId || !it.rowId}
+                              title={!it.rowId ? "รายการนี้ยังไม่มีรหัสประจำแถว — รัน migrateStockLedgerRowIds() ก่อน" : ""}
+                              onClick={() => deleteRow(it)}
+                            >
+                              {deletingKey === it.rowId ? "กำลังลบ..." : "ลบ"}
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                };
+
+                // ยา Lot เดียว: แสดงแถวปกติ (มีข้อมูล Lot/Expire และปุ่มจัดการตามเดิม)
+                if (g.lots.length === 1) return renderLotRow(g.lots[0], 0, false);
+
+                // ยาหลาย Lot: 1 บรรทัดรวมทุก Lot (ยังไม่แสดง Lot/Expire) — ดับเบิลคลิกเพื่อกางดูแยกตาม Lot
+                const first = g.lots[0];
+                const isOpen = !!expandedCodes[g.itemCode];
+                const sumQty = g.lots.reduce((sum, it) => sum + (Number(it.currentQty) || 0), 0);
+                const sumValue = g.lots.reduce((sum, it) => sum + (Number(it.totalValue) || 0), 0);
+                const parentMaxRate = (g.lots.find(it => it.maxRate !== "" && it.maxRate !== null && it.maxRate !== undefined) || {}).maxRate;
+                return (
+                  <React.Fragment key={g.itemCode}>
+                    <tr className="lot-parent" onDoubleClick={() => toggleExpand(g.itemCode)} title="ดับเบิลคลิกเพื่อดู/ซ่อนข้อมูลแยกตาม Lot" style={{cursor: "pointer"}}>
+                      <td data-label="รหัส INVs">
+                        <span className="chev" onClick={() => toggleExpand(g.itemCode)}>{isOpen ? "▼" : "▶"}</span> {g.itemCode}
+                      </td>
+                      <td data-label="รายชื่อยา">
+                        {first.itemName}
+                        <div style={{fontSize: "0.75rem", color: "#829ab1"}}>{g.lots.length} Lot · {isOpen ? "ดับเบิลคลิกเพื่อซ่อน" : "ดับเบิลคลิกเพื่อดูแยกตาม Lot"}</div>
+                      </td>
+                      <td data-label="จำนวนคงเหลือ"><b>{fmt(sumQty)}</b></td>
+                      <td data-label="หน่วย">{first.unit}</td>
+                      <td data-label="Max rate">{fmt(parentMaxRate)}</td>
+                      <td data-label="Lot"></td>
+                      <td data-label="Expire"></td>
+                      <td data-label="สถานะ">
+                        {/* บรรทัดรวมหลาย Lot: แสดงสถานะของ Lot ที่หมดอายุใกล้ที่สุด */}
+                        {(() => {
+                          const withDate = g.lots.filter(it => parseExpiry(it.expiryDate));
+                          if (!withDate.length) return <ExpiryTag expiryDate="" />;
+                          const nearest = withDate.reduce((a, b) => parseExpiry(a.expiryDate) <= parseExpiry(b.expiryDate) ? a : b);
+                          return <ExpiryTag expiryDate={nearest.expiryDate} note={`Lot ${nearest.lot || "-"} ใกล้หมดสุด`} />;
+                        })()}
+                      </td>
+                      <td data-label="ราคาต่อหน่วย"></td>
+                      <td data-label="มูลค่ารวม"><b>{fmt(sumValue)}</b></td>
+                      {isAdmin && <td data-label="จัดการ"></td>}
+                    </tr>
+                    {isOpen && g.lots.map((it, i) => renderLotRow(it, i, true))}
+                  </React.Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+
+      {editRow && (
+        <div className="modal-backdrop">
+          <div className="modal-box">
+            <h2 style={{marginTop: 0}}>แก้ไขข้อมูลคงคลัง</h2>
+            <div className="sub" style={{marginBottom: "14px"}}>{editRow.itemName} · {pointLabel(editRow.storagePoint)}</div>
+
+            <label>จำนวนคงเหลือ</label>
+            <input type="number" value={editRow.currentQty} onChange={e => setEditRow({ ...editRow, currentQty: e.target.value })} />
+
+            <label>Max rate</label>
+            <input value={editRow.maxRate || ""} onChange={e => setEditRow({ ...editRow, maxRate: e.target.value })} />
+
+            <label>Lot</label>
+            <input value={editRow.lot || ""} onChange={e => setEditRow({ ...editRow, lot: e.target.value })} />
+
+            <label>วันหมดอายุ (Expire)</label>
+            <ExpiryDateField value={editRow.expiryDate} onChange={v => setEditRow({ ...editRow, expiryDate: v })} />
+
+            <label>ราคาต่อหน่วย</label>
+            <input type="number" value={editRow.unitValue || ""} onChange={e => setEditRow({ ...editRow, unitValue: e.target.value })} />
+
+            <div className="sub" style={{marginTop: "10px"}}>
+              มูลค่ารวม (คำนวณอัตโนมัติ): <b>{fmt((Number(editRow.currentQty)||0) * (Number(editRow.unitValue)||0))}</b> บาท
+            </div>
+
+            <div style={{display: "flex", gap: "10px", marginTop: "16px"}}>
+              <button disabled={saving} onClick={saveEdit}>{saving ? "กำลังบันทึก..." : "บันทึกการแก้ไข"}</button>
+              <button className="secondary" disabled={saving} onClick={() => setEditRow(null)}>ยกเลิก</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- รับยาเข้าคลังยาใหญ่ ---------------- */
+function ReceiveMainPanel({ performedBy }) {
+  const [item, setItem] = useState({ itemCode: "", itemName: "", qty: "", unit: "", maxRate: "", lot: "", expiryDate: "", unitValue: "", tradeName: "" });
+  const [notes, setNotes] = useState("");
+  const [receiveKind, setReceiveKind] = useState("normal"); // normal | loan_return
+  const [source, setSource] = useState("");
+  const [returnHospital, setReturnHospital] = useState("");
+  const [returnDocNo, setReturnDocNo] = useState("");
+  const [status, setStatus] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const update = (k, v) => setItem(prev => ({ ...prev, [k]: v }));
+
+  const submit = async () => {
+    if (!item.itemCode || !item.qty) {
+      setStatus({ ok: false, msg: "กรุณากรอกรหัสยาและจำนวนที่รับเข้า" });
+      return;
+    }
+    if (receiveKind === "loan_return" && (!returnHospital.trim() || !returnDocNo.trim() || !item.lot || !item.expiryDate)) {
+      setStatus({ ok: false, msg: "รับคืนยาที่ให้ยืม: กรุณาระบุโรงพยาบาลที่คืน เลขที่เอกสาร และ Lot/วันหมดอายุของล็อตที่รับคืน" });
+      return;
+    }
+    setLoading(true);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ token: (window.NARCOTICS_SESSION||{}).token,  action: "receiveMainWarehouse", item, performedBy, notes,
+          receiveKind, source, returnHospital, returnDocNo })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatus({ ok: true, msg: `รับเข้าสำเร็จ — คงเหลือใหม่ในคลังยาใหญ่: ${data.newQty}` });
+        setItem({ itemCode: "", itemName: "", qty: "", unit: "", maxRate: "", lot: "", expiryDate: "", unitValue: "", tradeName: "" });
+        setNotes(""); setSource(""); setReturnHospital(""); setReturnDocNo("");
+        setRefreshTick(t => t + 1);
+      } else {
+        setStatus({ ok: false, msg: data.error });
+      }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div>
+      <div className="sub">รับยาเข้าคลังยาใหญ่ — ถ้ารหัสยานี้มีอยู่แล้วในคลังใหญ่ จำนวนจะถูก "บวกเพิ่ม" จากของเดิม</div>
+
+      <label>ประเภทการรับ</label>
+      <div className="toggle-row" style={{marginBottom: "10px"}}>
+        <button className={receiveKind === "normal" ? "active" : ""} onClick={() => setReceiveKind("normal")}>รับเข้าตามปกติ</button>
+        <button className={receiveKind === "loan_return" ? "active" : ""} onClick={() => setReceiveKind("loan_return")}>รับคืนยาที่ให้ รพ.อื่นยืม</button>
+      </div>
+      {receiveKind === "loan_return" && (
+        <div className="status warn" style={{background: "#fffbeb", color: "#92400e", marginBottom: "10px"}}>
+          บันทึกเป็น "รับ" ในรายงาน บ.ย.ส.2/ว.จ.2-จ1 — ต้องระบุ Lot No. และวันหมดอายุของล็อตที่รับคืนใหม่ พร้อมชื่อโรงพยาบาลและเลขที่เอกสารอ้างอิง
+        </div>
+      )}
+
+      <DrugMasterPicker listId="drugListReceiveMain" onSelect={(d) => {
+        update("itemCode", d.itemCode);
+        update("itemName", d.itemName);
+        update("unit", d.unit || "");
+        update("unitValue", d.unitValue !== "" && d.unitValue !== undefined ? String(d.unitValue) : "");
+      }} />
+
+      <div className="form-row">
+        <div><label>รหัสยา (ItemCode) *</label><input value={item.itemCode} onChange={e => update("itemCode", e.target.value)} /></div>
+        <div><label>ชื่อยา (ItemName)</label><input value={item.itemName} onChange={e => update("itemName", e.target.value)} /></div>
+        <div><label>จำนวนที่รับเข้า *</label><input type="number" value={item.qty} onChange={e => update("qty", e.target.value)} /></div>
+        <div><label>หน่วย</label><input value={item.unit} onChange={e => update("unit", e.target.value)} /></div>
+        <div><label>Max rate</label><input value={item.maxRate} onChange={e => update("maxRate", e.target.value)} /></div>
+        <div><label>Lot</label><input value={item.lot} onChange={e => update("lot", e.target.value)} /></div>
+        <div><label>วันหมดอายุ (Expire)</label><ExpiryDateField value={item.expiryDate} onChange={v => update("expiryDate", v)} /></div>
+        <div><label>ราคาต่อหน่วย</label><input type="number" value={item.unitValue} onChange={e => update("unitValue", e.target.value)} /></div>
+        <div><label>ชื่อการค้า (สำหรับรายงาน บ.ย.ส.2)</label><input value={item.tradeName} onChange={e => update("tradeName", e.target.value)} placeholder="เช่น MST Continus" /></div>
+        {receiveKind === "normal" ? (
+          <div><label>ได้มาจาก (สำหรับรายงาน บ.ย.ส.2)</label><input value={source} onChange={e => setSource(e.target.value)} placeholder="เช่น อย. / ชื่อบริษัท" /></div>
+        ) : (
+          <div><label>โรงพยาบาลที่คืนยา <span className="required-mark">*</span></label><input value={returnHospital} onChange={e => setReturnHospital(e.target.value)} placeholder="เช่น โรงพยาบาลสุรินทร์" /></div>
+        )}
+        {receiveKind === "loan_return" && (
+          <div><label>เลขที่เอกสารอ้างอิง <span className="required-mark">*</span></label><input value={returnDocNo} onChange={e => setReturnDocNo(e.target.value)} /></div>
+        )}
+      </div>
+      <label>หมายเหตุ</label>
+      <textarea rows="2" value={notes} onChange={e => setNotes(e.target.value)} />
+      <button style={{marginTop: "16px"}} disabled={loading} onClick={submit}>
+        {loading ? "กำลังบันทึก..." : (receiveKind === "loan_return" ? "บันทึกรับคืนยาเข้าคลังยาใหญ่" : "รับยาเข้าคลังยาใหญ่")}
+      </button>
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+
+      <RecentReceiveList refreshTick={refreshTick} performedBy={performedBy} />
+    </div>
+  );
+}
+
+/* ---------------- รายการ "รับเข้าคลังยาใหญ่" ล่าสุด — admin แก้ไข/ยกเลิกได้ ---------------- */
+function RecentReceiveList({ refreshTick, performedBy }) {
+  const isAdmin = (window.NARCOTICS_SESSION || {}).role === "admin";
+  const [rows, setRows] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
+  const [status, setStatus] = useState(null);
+
+  const load = () => {
+    if (!isAdmin) return;
+    setRows(null);
+    fetch(`${API_URL}?action=getRecentReceiveTransactions&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(res => res.json())
+      .then(data => setRows(data.success ? data.data : []))
+      .catch(() => setRows([]));
+  };
+
+  useEffect(load, [refreshTick]);
+
+  if (!isAdmin) return null;
+
+  const cancel = async (r) => {
+    if (!window.confirm(`ยืนยันยกเลิกรายการรับเข้า "${r.itemName}" จำนวน ${r.qty} ${r.lot ? `(Lot: ${r.lot})` : ""} ใช่ไหม?\nระบบจะหักจำนวนนี้คืนออกจากคลังยาใหญ่ การกระทำนี้ย้อนกลับไม่ได้`)) return;
+    setCancellingId(r.transactionId);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ token: (window.NARCOTICS_SESSION||{}).token, action: "cancelReceiveTransaction", transactionId: r.transactionId, cancelledBy: performedBy })
+      });
+      const data = await res.json();
+      if (data.success) { setStatus({ ok: true, msg: "ยกเลิกรายการเรียบร้อยแล้ว" }); load(); }
+      else { setStatus({ ok: false, msg: data.error }); }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setCancellingId(null);
+  };
+
+  return (
+    <div style={{marginTop: "22px"}}>
+      <h2 style={{fontSize: "0.95rem"}}>ประวัติการรับเข้าล่าสุด (admin)</h2>
+      {rows === null && <div className="sub">กำลังโหลด...</div>}
+      {rows && rows.length === 0 && <div className="sub">ยังไม่มีประวัติการรับเข้า</div>}
+      {rows && rows.length > 0 && (
+        <div className="scroll-table table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>วันที่/เวลา</th><th>รายชื่อยา</th><th>จำนวน</th><th>Lot</th><th>Expire</th><th>ผู้บันทึก</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i} style={r.cancelled ? {opacity: 0.5} : {}}>
+                  <td data-label="วันที่/เวลา">{r.timestamp}</td>
+                  <td data-label="รายชื่อยา">{r.itemName}{r.cancelled ? " (ยกเลิกแล้ว)" : ""}</td>
+                  <td data-label="จำนวน">{r.qty}</td>
+                  <td data-label="Lot">{r.lot}</td>
+                  <td data-label="Expire">{r.expiryDate}</td>
+                  <td data-label="ผู้บันทึก">{r.performedBy}</td>
+                  <td data-label="จัดการ">
+                    {!r.cancelled && (
+                      <button className="danger" disabled={cancellingId === r.transactionId} onClick={() => cancel(r)}>
+                        {cancellingId === r.transactionId ? "กำลังยกเลิก..." : "ยกเลิก"}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+    </div>
+  );
+}
+
+/* ---------------- โอนย้ายยา: คลังใหญ่ -> คลังย่อย/ER  และ  คลังย่อย -> ER (ใช้คอมโพเนนต์เดียวกัน) ---------------- */
+function TransferPanel({ performedBy, fromPoint = "main_warehouse", destinations = ["sub_warehouse", "er_cabinet"] }) {
+  const [mainItems, setMainItems] = useState(null);
+  const [selectedRowId, setSelectedRowId] = useState("");
+  const [qty, setQty] = useState("");
+  const [toPoint, setToPoint] = useState(destinations[0]);
+  const [notes, setNotes] = useState("");
+  const [status, setStatus] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const loadMain = () => {
+    setMainItems(null);
+    fetch(`${API_URL}?action=getStockByPoint&storagePoint=${fromPoint}&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(res => res.json())
+      .then(data => setMainItems(data.success ? data.data.filter(it => Number(it.currentQty) > 0).sort(byItemCode) : []))
+      .catch(() => setMainItems([]));
+  };
+  useEffect(loadMain, []);
+
+  const selected = (mainItems || []).find(it => it.rowId === selectedRowId);
+
+  const submit = async () => {
+    if (!selected || !qty) {
+      setStatus({ ok: false, msg: "กรุณาเลือกรายการยาและกรอกจำนวน" });
+      return;
+    }
+    if (Number(qty) > Number(selected.currentQty)) {
+      setStatus({ ok: false, msg: `จำนวนที่โอนเกินคงเหลือของ Lot นี้ (มี ${fmt(selected.currentQty)} ${selected.unit || ""})` });
+      return;
+    }
+    setLoading(true);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ token: (window.NARCOTICS_SESSION||{}).token,  action: "transferStock", itemCode: selected.itemCode, sourceRowId: selected.rowId, qty, fromPoint, toPoint, performedBy, notes })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatus({ ok: true, msg: `โอนย้ายสำเร็จ — คงเหลือใหม่ที่ ${pointLabel(toPoint)}: ${data.newQtyAtDestination}` });
+        setQty(""); setNotes(""); setSelectedRowId("");
+        loadMain();
+        setRefreshTick(t => t + 1);
+      } else {
+        setStatus({ ok: false, msg: data.error });
+      }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div>
+      <div className="sub">โอนย้ายยาจาก{pointLabel(fromPoint)} ไปยัง{destinations.map(pointLabel).join(" หรือ ")}</div>
+
+      <label>เลือกรายการยา (จาก{pointLabel(fromPoint)})</label>
+      {mainItems === null && <div className="loading">กำลังโหลด...</div>}
+      {mainItems && (
+        <select value={selectedRowId} onChange={e => setSelectedRowId(e.target.value)}>
+          <option value="">-- เลือกรายการ --</option>
+          {mainItems.map((it, i) => (
+            <option key={it.rowId || i} value={it.rowId}>
+              {it.itemCode} — {it.itemName} (คงเหลือ {fmt(it.currentQty)} {it.unit}) · Exp: {it.expiryDate || "-"}
+            </option>
+          ))}
+        </select>
+      )}
+
+      {selected && (
+        <div className="sub" style={{marginTop: "6px"}}>
+          Lot: {selected.lot || "-"} · หมดอายุ: {selected.expiryDate || "-"} · ราคาต่อหน่วย: {fmt(selected.unitValue)}
+        </div>
+      )}
+
+      <div className="form-row" style={{marginTop: "10px"}}>
+        <div><label>จำนวนที่โอนย้าย</label><input type="number" value={qty} onChange={e => setQty(e.target.value)} /></div>
+        <div>
+          <label>คลังปลายทาง</label>
+          <select value={toPoint} onChange={e => setToPoint(e.target.value)} disabled={destinations.length === 1}>
+            {destinations.map(d => <option key={d} value={d}>{pointLabel(d)}</option>)}
+          </select>
+        </div>
+      </div>
+
+      <label>หมายเหตุ</label>
+      <textarea rows="2" value={notes} onChange={e => setNotes(e.target.value)} />
+
+      <button style={{marginTop: "16px"}} disabled={loading} onClick={submit}>
+        {loading ? "กำลังบันทึก..." : "ยืนยันโอนย้าย"}
+      </button>
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+
+      <RecentTransferList refreshTick={refreshTick} performedBy={performedBy} fromPoint={fromPoint} onCancelled={loadMain} />
+    </div>
+  );
+}
+
+/* ---------------- รายการ "โอนย้าย" ล่าสุด — admin ยกเลิกได้ (จำนวนกลับเข้าคลังต้นทาง) ---------------- */
+function RecentTransferList({ refreshTick, performedBy, fromPoint = "main_warehouse", onCancelled }) {
+  const isAdmin = (window.NARCOTICS_SESSION || {}).role === "admin";
+  const [rows, setRows] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
+  const [status, setStatus] = useState(null);
+
+  const load = () => {
+    if (!isAdmin) return;
+    setRows(null);
+    fetch(`${API_URL}?action=getRecentTransferTransactions&fromPoint=${fromPoint}&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(res => res.json())
+      .then(data => setRows(data.success ? data.data : []))
+      .catch(() => setRows([]));
+  };
+
+  useEffect(load, [refreshTick]);
+
+  if (!isAdmin) return null;
+
+  const cancel = async (r) => {
+    if (!window.confirm(`ยืนยันยกเลิกรายการโอนย้าย "${r.itemName}" จำนวน ${r.qty} ไปยัง ${pointLabel(r.toPoint)} ใช่ไหม?\nระบบจะหักจำนวนนี้คืนจากปลายทาง แล้วคืนกลับเข้า${pointLabel(fromPoint)} การกระทำนี้ย้อนกลับไม่ได้`)) return;
+    setCancellingId(r.transactionId);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ token: (window.NARCOTICS_SESSION||{}).token, action: "cancelTransferTransaction", transactionId: r.transactionId, cancelledBy: performedBy })
+      });
+      const data = await res.json();
+      if (data.success) { setStatus({ ok: true, msg: `ยกเลิกการโอนย้ายเรียบร้อยแล้ว จำนวนคืนเข้า${pointLabel(fromPoint)}แล้ว` }); load(); if (onCancelled) onCancelled(); }
+      else { setStatus({ ok: false, msg: data.error }); }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setCancellingId(null);
+  };
+
+  return (
+    <div style={{marginTop: "22px"}}>
+      <h2 style={{fontSize: "0.95rem"}}>ประวัติการโอนย้ายล่าสุดจาก{pointLabel(fromPoint)} (admin)</h2>
+      {rows === null && <div className="sub">กำลังโหลด...</div>}
+      {rows && rows.length === 0 && <div className="sub">ยังไม่มีประวัติการโอนย้าย</div>}
+      {rows && rows.length > 0 && (
+        <div className="scroll-table table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>วันที่/เวลา</th><th>รายชื่อยา</th><th>จำนวน</th><th>ปลายทาง</th><th>Lot</th><th>Expire</th><th>ผู้บันทึก</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i} style={r.cancelled ? {opacity: 0.5} : {}}>
+                  <td data-label="วันที่/เวลา">{r.timestamp}</td>
+                  <td data-label="รายชื่อยา">{r.itemName}{r.cancelled ? " (ยกเลิกแล้ว)" : ""}</td>
+                  <td data-label="จำนวน">{r.qty}</td>
+                  <td data-label="ปลายทาง">{pointLabel(r.toPoint)}</td>
+                  <td data-label="Lot">{r.lot}</td>
+                  <td data-label="Expire">{r.expiryDate}</td>
+                  <td data-label="ผู้บันทึก">{r.performedBy}</td>
+                  <td data-label="จัดการ">
+                    {!r.cancelled && (
+                      <button className="danger" disabled={cancellingId === r.transactionId} onClick={() => cancel(r)}>
+                        {cancellingId === r.transactionId ? "กำลังยกเลิก..." : "ยกเลิกการโอน"}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+    </div>
+  );
+}
+
+/* ---------------- เลือก Lot/Exp เอง (ไม่เลือก = ตัดแบบ FEFO อัตโนมัติ) — แบบเดียวกับหน้าเบิกยาให้ผู้ป่วย ---------------- */
+function LotSelector({ itemCode, storagePoint, value, onChange, reloadKey }) {
+  const [lots, setLots] = useState(null);
+
+  useEffect(() => {
+    if (!itemCode) { setLots(null); return; }
+    setLots(null);
+    fetch(`${API_URL}?action=getAvailableLots&itemCode=${encodeURIComponent(itemCode)}&storagePoint=${storagePoint}&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(res => res.json())
+      .then(data => setLots(data.success ? data.data : []))
+      .catch(() => setLots([]));
+  }, [itemCode, storagePoint, reloadKey]);
+
+  if (!itemCode) return null;
+
+  return (
+    <div style={{marginTop: "10px"}}>
+      <label>Lot/Exp</label>
+      {lots === null && <div className="loading-row"><span className="spinner"></span> กำลังโหลด Lot ที่มีอยู่...</div>}
+      {lots && lots.length === 0 && <div className="sub">ไม่พบ Lot ที่มีของเหลือในคลังนี้สำหรับยารายการนี้</div>}
+      {lots && lots.length > 0 && (
+        <select value={value ? `${value.lot}|${value.expiryDate}` : ""} onChange={e => {
+          if (!e.target.value) { onChange(null); return; }
+          const [lot, expiryDate] = e.target.value.split("|");
+          const found = lots.find(l => String(l.lot) === lot && l.expiryDate === expiryDate);
+          onChange(found ? { lot: found.lot, expiryDate: found.expiryDate, currentQty: found.currentQty } : null);
+        }}>
+          <option value="">อัตโนมัติ (ตัด Lot ใกล้หมดอายุที่สุดก่อน — FEFO)</option>
+          {lots.map((l, i) => (
+            <option key={i} value={`${l.lot}|${l.expiryDate}`}>
+              Lot {l.lot || "-"} · หมดอายุ {l.expiryDate || "-"} (คงเหลือ {l.currentQty} {l.unit}){i === 0 ? " - Exp ใกล้ที่สุด (FEFO)" : ""}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+}
+
+const STOCK_OUT_REASONS = [
+  { value: "expired", label: "ยาหมดอายุ", points: ["main_warehouse", "sub_warehouse", "er_cabinet"] },
+  { value: "damaged", label: "ยาเสื่อมสภาพ/สูญเสีย", points: ["main_warehouse", "sub_warehouse", "er_cabinet"] },
+  { value: "loan", label: "โรงพยาบาลอื่นยืมยา", points: ["main_warehouse", "sub_warehouse"] }
+];
+
+/* ---------------- จ่ายออก (ตัดสต็อก): หมดอายุ / เสื่อมสภาพ-สูญเสีย / รพ.อื่นยืม ---------------- */
+function StockOutPanel({ performedBy }) {
+  const [storagePoint, setStoragePoint] = useState("main_warehouse");
+  const [reason, setReason] = useState("expired");
+  const [pointItems, setPointItems] = useState(null);
+  const [itemCode, setItemCode] = useState("");
+  const [selectedLot, setSelectedLot] = useState(null);
+  const [qty, setQty] = useState("");
+  const [borrower, setBorrower] = useState("");
+  const [damageKind, setDamageKind] = useState(""); // deteriorated | broken (เมื่อเหตุผล = เสื่อมสภาพ/สูญเสีย)
+  const [agency, setAgency] = useState("สสจ.");
+  const [docNo, setDocNo] = useState("");
+  const [notes, setNotes] = useState("");
+  const [status, setStatus] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const loadPointItems = () => {
+    setPointItems(null);
+    fetch(`${API_URL}?action=getStockByPoint&storagePoint=${storagePoint}&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(res => res.json())
+      .then(data => setPointItems(data.success ? data.data : []))
+      .catch(() => setPointItems([]));
+  };
+  useEffect(loadPointItems, [storagePoint]);
+
+  // รวมเป็น 1 ตัวเลือกต่อรหัสยา (เฉพาะที่มีของเหลือ) แล้วค่อยเลือก Lot ในขั้นถัดไป
+  const drugOptions = React.useMemo(() => {
+    const map = {};
+    (pointItems || []).forEach(it => {
+      if (!(Number(it.currentQty) > 0)) return;
+      if (!map[it.itemCode]) map[it.itemCode] = { itemCode: it.itemCode, itemName: it.itemName, unit: it.unit, total: 0, lots: 0 };
+      map[it.itemCode].total += Number(it.currentQty) || 0;
+      map[it.itemCode].lots += 1;
+    });
+    return Object.values(map).sort(byItemCode);
+  }, [pointItems]);
+  const drug = drugOptions.find(d => String(d.itemCode) === String(itemCode));
+  const reasonDef = STOCK_OUT_REASONS.find(r => r.value === reason);
+  const isDisposal = reason === "expired" || (reason === "damaged" && damageKind === "deteriorated");
+  const docLabel = isDisposal ? "เลขที่หนังสือส่งทำลาย"
+    : reason === "loan" ? "เลขที่เอกสารอ้างอิงการยืม"
+    : "เลขที่บันทึกข้อความรายงานความเสียหาย";
+
+  const changePoint = (p) => {
+    setStoragePoint(p);
+    setItemCode(""); setSelectedLot(null); setQty("");
+    // ตู้ ER ไม่มีกรณีให้ รพ.อื่นยืม — สลับกลับเป็นเหตุผลแรก
+    const cur = STOCK_OUT_REASONS.find(r => r.value === reason);
+    if (cur && cur.points.indexOf(p) === -1) setReason("expired");
+  };
+
+  const submit = async () => {
+    if (!drug || !qty) { setStatus({ ok: false, msg: "กรุณาเลือกรายการยาและกรอกจำนวน" }); return; }
+    if (!(Number(qty) > 0)) { setStatus({ ok: false, msg: "จำนวนที่จ่ายออกต้องมากกว่า 0" }); return; }
+    const limit = selectedLot ? Number(selectedLot.currentQty) : drug.total;
+    if (Number(qty) > limit) {
+      setStatus({ ok: false, msg: `จำนวนเกินคงเหลือ${selectedLot ? "ของ Lot ที่เลือก" : "รวมทุก Lot"} (มี ${fmt(limit)} ${drug.unit || ""})` });
+      return;
+    }
+    if (reason === "loan" && !borrower.trim()) { setStatus({ ok: false, msg: "กรุณาระบุชื่อโรงพยาบาลที่ยืมยา" }); return; }
+    if (reason === "damaged" && !damageKind) { setStatus({ ok: false, msg: "กรุณาเลือกว่าเป็นยาเสื่อมสภาพ (ส่งทำลาย) หรือยาสูญเสีย (ตกแตก/ชำรุด)" }); return; }
+    if (!docNo.trim()) { setStatus({ ok: false, msg: `กรุณาระบุ${docLabel}` }); return; }
+    const lotText = selectedLot ? `Lot ${selectedLot.lot || "-"} (หมดอายุ ${selectedLot.expiryDate || "-"})` : "อัตโนมัติแบบ FEFO";
+    if (!window.confirm(`ยืนยันจ่ายออก (${reasonDef.label})\n${drug.itemName} จำนวน ${qty} ${drug.unit || ""}\nจาก${pointLabel(storagePoint)} — ${lotText}\nจำนวนนี้จะถูกตัดออกจากคลังทันที`)) return;
+
+    setLoading(true);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          token: (window.NARCOTICS_SESSION||{}).token,
+          action: "stockOut",
+          storagePoint, reason,
+          itemCode: drug.itemCode, itemName: drug.itemName, qty,
+          lot: selectedLot ? selectedLot.lot : "", expiryDate: selectedLot ? selectedLot.expiryDate : "",
+          borrowerHospital: reason === "loan" ? borrower.trim() : "",
+          damageKind: reason === "damaged" ? damageKind : "",
+          disposalAgency: isDisposal ? agency : "",
+          docNo: docNo.trim(),
+          notes, performedBy
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        const lotsUsed = (data.usedLots || []).map(u => `Lot ${u.lot} (หมดอายุ ${u.expiryDate}) x${u.qty}`).join(", ");
+        setStatus({ ok: true, msg: `จ่ายออกสำเร็จ (${reasonDef.label}) — ${drug.itemName} ตัดจาก ${lotsUsed}` });
+        setItemCode(""); setSelectedLot(null); setQty(""); setNotes(""); setBorrower(""); setDocNo("");
+        loadPointItems();
+        setRefreshTick(t => t + 1);
+      } else {
+        setStatus({ ok: false, msg: data.error });
+      }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div>
+      <div className="sub">ตัดสต็อกออกจากคลังกรณีที่ไม่ใช่การจ่ายให้ผู้ป่วย — ยาหมดอายุ, ยาเสื่อมสภาพ/สูญเสีย (ทุกคลัง) และโรงพยาบาลอื่นยืมยา (คลังยาใหญ่/คลังยาย่อย)</div>
+
+      <label>คลังที่จ่ายออก</label>
+      <div className="toggle-row">
+        {STORAGE_POINTS.map(p => (
+          <button key={p.value} className={storagePoint === p.value ? "active" : ""} onClick={() => changePoint(p.value)}>{p.label}</button>
+        ))}
+      </div>
+
+      <label>เหตุผลการจ่ายออก <span className="required-mark">*</span></label>
+      <div className="toggle-row">
+        {STOCK_OUT_REASONS.map(r => {
+          const allowed = r.points.indexOf(storagePoint) !== -1;
+          return (
+            <button key={r.value} className={reason === r.value ? "active" : ""} disabled={!allowed}
+              title={allowed ? "" : "ใช้ได้เฉพาะคลังยาใหญ่และคลังยาย่อย"} onClick={() => setReason(r.value)}>
+              {r.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {reason === "damaged" && (
+        <div>
+          <label>ลักษณะ <span className="required-mark">*</span></label>
+          <div className="toggle-row">
+            <button className={damageKind === "deteriorated" ? "active" : ""} onClick={() => setDamageKind("deteriorated")}>ยาเสื่อมสภาพ (ส่งทำลาย)</button>
+            <button className={damageKind === "broken" ? "active" : ""} onClick={() => setDamageKind("broken")}>ยาสูญเสีย (ตกแตก/ชำรุด)</button>
+          </div>
+        </div>
+      )}
+
+      {isDisposal && (
+        <div className="status" style={{background: "#fffbeb", color: "#92400e", border: "1px solid #fde68a"}}>
+          ยาเสพติด/วัตถุออกฤทธิ์ที่หมดอายุหรือเสื่อมสภาพ ทำลายเองไม่ได้ ต้องส่งมอบให้ อย. หรือ สสจ. เป็นผู้ทำลาย —
+          ระหว่างรอส่ง ให้เก็บแยกในตู้ควบคุมพิเศษและ<b>ยังนับรวมคงเหลือตามปกติ (ยังไม่ต้องบันทึกในหน้านี้)</b>
+          บันทึกจ่ายออก<b>เมื่อส่งมอบแล้ว</b>ตามจำนวนที่ส่งมอบ พร้อมเลขที่หนังสือ
+        </div>
+      )}
+      {reason === "damaged" && damageKind === "broken" && (
+        <div className="status" style={{background: "#fffbeb", color: "#92400e", border: "1px solid #fde68a"}}>
+          บันทึกทันทีในวันที่เกิดเหตุตามจำนวนที่แตก/เสียหาย ระบุเลขที่บันทึกข้อความรายงานความเสียหาย
+          (ต้องมีพยานและผู้รับผิดชอบเซ็นรับรอง และเก็บซากขวด/หลอดยาไว้ให้เจ้าหน้าที่ตรวจสอบ)
+        </div>
+      )}
+
+      {isDisposal && (
+        <div>
+          <label>หน่วยงานที่รับมอบไปทำลาย <span className="required-mark">*</span></label>
+          <select value={agency} onChange={e => setAgency(e.target.value)}>
+            <option value="สสจ.">สำนักงานสาธารณสุขจังหวัด (สสจ.)</option>
+            <option value="อย.">สำนักงานคณะกรรมการอาหารและยา (อย.)</option>
+          </select>
+        </div>
+      )}
+
+      {reason === "loan" && (
+        <div>
+          <label>โรงพยาบาลที่ยืมยา <span className="required-mark">*</span></label>
+          <input value={borrower} onChange={e => setBorrower(e.target.value)} placeholder="เช่น โรงพยาบาลสุรินทร์" />
+        </div>
+      )}
+
+      {(reason !== "damaged" || damageKind) && (
+        <div>
+          <label>{docLabel} <span className="required-mark">*</span></label>
+          <input value={docNo} onChange={e => setDocNo(e.target.value)} />
+        </div>
+      )}
+
+      <label>รายการยา (เฉพาะที่มีคงเหลือใน{pointLabel(storagePoint)}) <span className="required-mark">*</span></label>
+      {pointItems === null && <div className="loading-row"><span className="spinner"></span> กำลังโหลดรายการยา...</div>}
+      {pointItems && drugOptions.length === 0 && <div className="sub">ไม่มีรายการยาที่มีของเหลือในคลังนี้</div>}
+      {pointItems && drugOptions.length > 0 && (
+        <select value={itemCode} onChange={e => { setItemCode(e.target.value); setSelectedLot(null); }}>
+          <option value="">-- เลือกรายการยา --</option>
+          {drugOptions.map(d => (
+            <option key={d.itemCode} value={d.itemCode}>
+              {d.itemCode} — {d.itemName} (คงเหลือรวม {fmt(d.total)} {d.unit}{d.lots > 1 ? ` · ${d.lots} Lot` : ""})
+            </option>
+          ))}
+        </select>
+      )}
+
+      {drug && <LotSelector itemCode={drug.itemCode} storagePoint={storagePoint} value={selectedLot} onChange={setSelectedLot} reloadKey={refreshTick} />}
+
+      <label>จำนวนที่จ่ายออก <span className="required-mark">*</span></label>
+      <input type="number" min="1" value={qty} onChange={e => setQty(e.target.value)} />
+
+      <label>หมายเหตุ</label>
+      <textarea rows="2" value={notes} onChange={e => setNotes(e.target.value)} placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)" />
+
+      <button style={{marginTop: "16px"}} disabled={loading} onClick={submit}>
+        {loading ? (<span className="loading-row" style={{color: "#fff"}}><span className="spinner" style={{borderTopColor: "#fff", borderColor: "rgba(255,255,255,0.4)"}}></span> กำลังบันทึก...</span>) : "ยืนยันจ่ายออก"}
+      </button>
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+
+      <RecentStockOutList refreshTick={refreshTick} performedBy={performedBy} onCancelled={loadPointItems} />
+    </div>
+  );
+}
+
+/* ---------------- ประวัติการจ่ายออกล่าสุด — admin ยกเลิกได้ (จำนวนคืนเข้า Lot เดิม) ---------------- */
+function RecentStockOutList({ refreshTick, performedBy, onCancelled }) {
+  const [rows, setRows] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
+  const [status, setStatus] = useState(null);
+
+  const load = () => {
+    setRows(null);
+    fetch(`${API_URL}?action=getRecentStockOutTransactions&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(res => res.json())
+      .then(data => setRows(data.success ? data.data : []))
+      .catch(() => setRows([]));
+  };
+  useEffect(load, [refreshTick]);
+
+  const cancel = async (r) => {
+    if (!window.confirm(`ยืนยันยกเลิกรายการจ่ายออก (${r.reasonLabel}) "${r.itemName}" จำนวน ${r.qty} (Lot: ${r.lot || "-"}) ใช่ไหม?\nระบบจะคืนจำนวนนี้กลับเข้า${pointLabel(r.fromPoint)} Lot เดิม การกระทำนี้ย้อนกลับไม่ได้`)) return;
+    setCancellingId(r.transactionId);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ token: (window.NARCOTICS_SESSION||{}).token, action: "cancelStockOutTransaction", transactionId: r.transactionId, cancelledBy: performedBy })
+      });
+      const data = await res.json();
+      if (data.success) { setStatus({ ok: true, msg: "ยกเลิกรายการจ่ายออกเรียบร้อยแล้ว จำนวนคืนเข้าคลังแล้ว" }); load(); if (onCancelled) onCancelled(); }
+      else { setStatus({ ok: false, msg: data.error }); }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setCancellingId(null);
+  };
+
+  return (
+    <div style={{marginTop: "22px"}}>
+      <h2 style={{fontSize: "0.95rem"}}>ประวัติการจ่ายออกล่าสุด (admin)</h2>
+      {rows === null && <div className="sub">กำลังโหลด...</div>}
+      {rows && rows.length === 0 && <div className="sub">ยังไม่มีประวัติการจ่ายออก</div>}
+      {rows && rows.length > 0 && (
+        <div className="scroll-table table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>วันที่/เวลา</th><th>เหตุผล</th><th>คลัง</th><th>รายชื่อยา</th><th>จำนวน</th><th>Lot</th><th>Expire</th><th>รายละเอียด</th><th>ผู้บันทึก</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i} style={r.cancelled ? {opacity: 0.5} : {}}>
+                  <td data-label="วันที่/เวลา">{r.timestamp}</td>
+                  <td data-label="เหตุผล"><span className={`reason-tag ${r.transactionType}`}>{r.reasonLabel}</span></td>
+                  <td data-label="คลัง">{pointLabel(r.fromPoint)}</td>
+                  <td data-label="รายชื่อยา">{r.itemName}{r.cancelled ? " (ยกเลิกแล้ว)" : ""}</td>
+                  <td data-label="จำนวน">{r.qty}</td>
+                  <td data-label="Lot">{r.lot}</td>
+                  <td data-label="Expire">{r.expiryDate}</td>
+                  <td data-label="รายละเอียด" style={{fontSize: "0.8rem", color: "#486581"}}>{r.notes}</td>
+                  <td data-label="ผู้บันทึก">{r.performedBy}</td>
+                  <td data-label="จัดการ">
+                    {!r.cancelled && (
+                      <button className="danger" disabled={cancellingId === r.transactionId} onClick={() => cancel(r)}>
+                        {cancellingId === r.transactionId ? "กำลังยกเลิก..." : "ยกเลิก"}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+    </div>
+  );
+}
+
+/* ---------------- ยกเลิกการเบิก (ผู้ป่วยไม่ได้ใช้ยา) ---------------- */
+const CANCEL_REASONS = ["ผู้ป่วยจำหน่าย (D/C) ก่อนใช้ยา", "แพทย์ยกเลิกคำสั่งใช้ยา", "ผู้ป่วยปฏิเสธการใช้ยา", "ผู้ป่วยเสียชีวิต/ส่งต่อ", "เบิกเกินจำนวนที่ใช้จริง"];
+const WARN_BOX = { background: "#fffbeb", color: "#92400e", border: "1px solid #fde68a" };
+const INFO_BOX = { background: "#eff6ff", color: "#1e3a8a", border: "1px solid #bfdbfe" };
+function parseDMYHM(s) {
+  const m = String(s || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+  return m ? new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : null;
+}
+const TH_MONTH = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+const lotText = (lb) => (lb && lb.length) ? lb.map(u => `${u.lot || "-"} ×${u.qty}`).join(", ") : "-";
+
+function CancelDispensePanel({ performedBy }) {
+  const [history, setHistory] = useState(null);
+  const [loadErr, setLoadErr] = useState("");
+  const [q, setQ] = useState("");
+  const [pointF, setPointF] = useState("all");
+  const [showAll, setShowAll] = useState(false);
+  const [sel, setSel] = useState(null);
+  const [returnQty, setReturnQty] = useState("");
+  const [reason, setReason] = useState("");
+  const [reasonExtra, setReasonExtra] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState(null);
+  const [showLegacy, setShowLegacy] = useState(false);
+
+  const load = () => {
+    setHistory(null); setLoadErr("");
+    fetch(`${API_URL}?action=getDispensingHistory&limit=1500&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(r => r.json())
+      .then(d => d.success ? setHistory(d.data || []) : setLoadErr(d.error || "โหลดข้อมูลไม่สำเร็จ"))
+      .catch(e => setLoadErr("เชื่อมต่อไม่สำเร็จ: " + e.message));
+  };
+  useEffect(load, []);
+
+  const now = new Date();
+  const cutoff = new Date(now.getFullYear(), now.getMonth() - 1, 1); // ค่าเริ่มต้น: เดือนนี้และเดือนก่อน
+  const rows = (history || []).filter(r => {
+    if (pointF !== "all" && r.storagePoint !== pointF) return false;
+    const t = parseDMYHM(r.timestamp);
+    if (!showAll && t && t < cutoff) return false;
+    if (q.trim()) {
+      const k = q.trim().toLowerCase();
+      if (!(String(r.patientHN || "").toLowerCase().includes(k) || String(r.itemName || "").toLowerCase().includes(k) || String(r.itemCode || "").toLowerCase() === k)) return false;
+    }
+    return true;
+  });
+
+  const pick = (r) => {
+    setSel(r); setReturnQty(String(r.qty)); setReason(""); setReasonExtra(""); setConfirming(false); setStatus(null);
+  };
+  const selTime = sel ? parseDMYHM(sel.timestamp) : null;
+  const prevMonth = selTime && (selTime.getFullYear() < now.getFullYear() || (selTime.getFullYear() === now.getFullYear() && selTime.getMonth() < now.getMonth()));
+  const rq = Number(returnQty);
+  const qtyValid = sel && Number.isInteger(rq) && rq > 0 && rq <= Number(sel.qty);
+  const fullReason = [reason, reasonExtra.trim()].filter(Boolean).join(" — ");
+  const full = sel && rq === Number(sel.qty);
+
+  const submit = async () => {
+    setSaving(true); setStatus(null);
+    try {
+      const res = await fetch(API_URL, { method: "POST", body: JSON.stringify({
+        token: (window.NARCOTICS_SESSION||{}).token, action: "cancelDispensing",
+        dispenseId: sel.dispenseId, returnQty: rq, reason: fullReason, performedBy
+      }) });
+      const data = await res.json();
+      if (data.success) {
+        setStatus({ ok: true, msg: data.mode === "full"
+          ? `ยกเลิกการเบิกเรียบร้อย — คืน ${data.returnedQty} ${sel.unit} เข้า${pointLabel(sel.storagePoint)} (Lot เดิม) และนำรายการออกจากรายงานการเบิกแล้ว`
+          : `คืนยา ${data.returnedQty} ${sel.unit} เข้า${pointLabel(sel.storagePoint)} (Lot เดิม) — รายการเบิกคงเหลือ ${data.remainingQty} ${sel.unit}` });
+        setSel(null); setConfirming(false); load();
+      } else setStatus({ ok: false, msg: data.error });
+    } catch (e) { setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + e.message }); }
+    setSaving(false);
+  };
+
+  return (
+    <div>
+      <div className="sub">ใช้เมื่อเบิกยาให้ผู้ป่วยเฉพาะรายไปแล้วแต่ผู้ป่วยไม่ได้ใช้ — ระบบจะ <b>ย้อนรายการเบิกเดิม</b> เหมือนไม่เคยเบิก: คืนยาเข้า Lot เดิมของจุดที่เบิก, นำออกจากรายงานการเบิกใช้ / บ.ย.ส.2 / ร.ย.ส.2 และปรับยอดยกมาต้นเดือนให้อัตโนมัติ (คืนบางส่วนได้)</div>
+
+      <div className="form-row" style={{alignItems: "end"}}>
+        <div style={{flex: 2}}><label>ค้นหา HN หรือชื่อยา</label><input value={q} placeholder="เช่น 123456 หรือ Morphine" onChange={e => setQ(e.target.value)} /></div>
+        <div><label>จุดที่เบิก</label>
+          <select value={pointF} onChange={e => setPointF(e.target.value)}>
+            <option value="all">ทุกจุด</option><option value="sub_warehouse">คลังยาย่อย</option><option value="er_cabinet">ตู้ ER</option>
+          </select></div>
+        <div><label style={{display: "flex", gap: "6px", alignItems: "center", cursor: "pointer"}}>
+          <input type="checkbox" style={{width: "auto"}} checked={showAll} onChange={e => setShowAll(e.target.checked)} /> แสดงย้อนหลังทั้งหมด</label>
+          <div className="sub" style={{margin: 0, fontSize: "0.8rem"}}>{showAll ? "ทั้งหมดที่บันทึกไว้" : `ค่าเริ่มต้น: ตั้งแต่ 1 ${TH_MONTH[cutoff.getMonth()]}`}</div></div>
+      </div>
+
+      {loadErr && <div className="status err">{loadErr}</div>}
+      {!history && !loadErr && <div className="loading"><span className="spinner"></span> กำลังโหลดรายการเบิก...</div>}
+      {history && (
+        <div className="scroll-table" style={{maxHeight: "340px", marginTop: "10px"}}>
+          <table>
+            <thead><tr><th>วันที่เบิก</th><th>จุดเบิก</th><th>รายการยา</th><th>HN</th><th>จำนวน</th><th>Lot ที่ตัด</th><th>ผู้เบิก</th><th></th></tr></thead>
+            <tbody>
+              {rows.length === 0 && <tr><td colSpan="8" style={{textAlign: "center", color: "#94a3b8"}}>ไม่พบรายการเบิก</td></tr>}
+              {rows.map(r => (
+                <tr key={r.dispenseId} style={sel && sel.dispenseId === r.dispenseId ? {background: "#e0f2fe"} : {}}>
+                  <td>{r.timestamp}</td><td>{pointLabel(r.storagePoint)}</td><td>{r.itemName}</td>
+                  <td>{r.patientHN} <span style={{color: "#94a3b8"}}>({r.patientType})</span></td>
+                  <td>{r.qty} {r.unit}</td><td>{lotText(r.lotBreakdown)}</td><td>{r.staffName}</td>
+                  <td><button style={{padding: "6px 12px"}} onClick={() => pick(r)}>เลือก</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {sel && (
+        <div className="card" style={{marginTop: "16px", border: "2px solid #0ea5e9"}}>
+          <h2 style={{marginTop: 0}}>ยกเลิกการเบิก / คืนยาที่ไม่ได้ใช้</h2>
+          <div className="summary-bar">
+            <div className="summary-box">รายการยา<b>{sel.itemName}</b></div>
+            <div className="summary-box">HN<b>{sel.patientHN} ({sel.patientType})</b></div>
+            <div className="summary-box">เบิกเมื่อ<b>{sel.timestamp}</b></div>
+            <div className="summary-box">จุดเบิก<b>{pointLabel(sel.storagePoint)}</b></div>
+            <div className="summary-box">จำนวนที่เบิก<b>{sel.qty} {sel.unit}</b></div>
+            <div className="summary-box">Lot ที่ตัดไป<b>{lotText(sel.lotBreakdown)}</b></div>
+          </div>
+
+          <div className="form-row">
+            <div><label>จำนวนที่ผู้ป่วยไม่ได้ใช้ (คืนเข้าคลัง) *</label>
+              <input type="number" min="1" max={sel.qty} value={returnQty} onChange={e => { setReturnQty(e.target.value); setConfirming(false); }} />
+              {!qtyValid && <div className="sub" style={{color: "#dc2626", margin: "4px 0 0"}}>ต้องเป็นจำนวนเต็ม 1 – {sel.qty}</div>}
+            </div>
+          </div>
+          <label>เหตุผล *</label>
+          <div className="toggle-row" style={{marginBottom: "8px"}}>
+            {CANCEL_REASONS.map(x => <button key={x} className={reason === x ? "active" : ""} onClick={() => { setReason(reason === x ? "" : x); setConfirming(false); }}>{x}</button>)}
+          </div>
+          <input value={reasonExtra} placeholder="รายละเอียดเพิ่มเติม / เหตุผลอื่น (ถ้าไม่ได้เลือกด้านบน ต้องกรอกช่องนี้)" onChange={e => { setReasonExtra(e.target.value); setConfirming(false); }} />
+
+          <div className="status" style={{...INFO_BOX, marginTop: "12px"}}>
+            ผลที่จะเกิดขึ้น: {full
+              ? <>ลบรายการเบิกนี้ออกทั้งรายการ (ไม่ปรากฏในรายงานการเบิกใช้และ บ.ย.ส.2/ร.ย.ส.2) และคืน <b>{rq} {sel.unit}</b> เข้า{pointLabel(sel.storagePoint)} ตาม Lot เดิม</>
+              : qtyValid ? <>ลดจำนวนเบิกจาก {sel.qty} เป็น <b>{Number(sel.qty) - rq} {sel.unit}</b> และคืน <b>{rq} {sel.unit}</b> เข้า{pointLabel(sel.storagePoint)} ตาม Lot เดิม</> : "-"}
+            {sel.ys2Status === "pending" && full && <><br/>รายการนี้ยังค้างรับใบ ย.ส.2/ว.จ.2 — เมื่อยกเลิกแล้วจะไม่มีการแจ้งเตือนติดตามใบอีก</>}
+          </div>
+          {prevMonth && (
+            <div className="status" style={{...WARN_BOX, marginTop: "8px"}}>
+              ⚠️ การเบิกนี้อยู่ในเดือน<b>{TH_MONTH[selTime.getMonth()]} {selTime.getFullYear() + 543}</b> — รายงานของเดือนนั้นจะเปลี่ยน (ระบบปรับยอดยกมาต้นเดือนถัดไปให้อัตโนมัติ)
+              ถ้าได้พิมพ์/ส่งรายงาน บ.ย.ส.2 หรือ ร.ย.ส.2 ของเดือนนั้นไปแล้ว ต้องพิมพ์ฉบับใหม่ — และถ้าเคยกำหนดยอดยกมาเองไว้ ให้ตรวจสอบยอดยกมาอีกครั้ง
+            </div>
+          )}
+
+          {!confirming ? (
+            <div className="row-actions" style={{marginTop: "14px", display: "flex", gap: "8px"}}>
+              <button disabled={!qtyValid || !fullReason} onClick={() => setConfirming(true)}>ดำเนินการต่อ</button>
+              <button style={{background: "#e2e8f0", color: "#334155", boxShadow: "none"}} onClick={() => setSel(null)}>ยกเลิก</button>
+            </div>
+          ) : (
+            <div className="status" style={{...WARN_BOX, marginTop: "14px"}}>
+              ยืนยันยกเลิกการเบิก <b>{sel.itemName}</b> HN {sel.patientHN} คืน <b>{rq} {sel.unit}</b>? — การดำเนินการนี้ย้อนกลับไม่ได้ (มีบันทึกในประวัติธุรกรรมเป็นหลักฐาน)
+              <div style={{display: "flex", gap: "8px", marginTop: "10px"}}>
+                <button className="danger" disabled={saving} onClick={submit}>{saving ? "กำลังบันทึก..." : "ยืนยันยกเลิกการเบิก"}</button>
+                <button style={{background: "#e2e8f0", color: "#334155", boxShadow: "none"}} disabled={saving} onClick={() => setConfirming(false)}>กลับไปแก้ไข</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+
+      <LegacyReturnLinker performedBy={performedBy} history={history} onDone={load} />
+
+      <div style={{marginTop: "24px", borderTop: "1px dashed #cbd5e1", paddingTop: "12px"}}>
+        <button style={{background: "transparent", color: "#64748b", boxShadow: "none", padding: "4px 0"}} onClick={() => setShowLegacy(!showLegacy)}>
+          {showLegacy ? "▼" : "▶"} บันทึกรับคืนยาแบบไม่อ้างอิงการเบิก (กรณีพิเศษ — ไม่แนะนำ)
+        </button>
+        {showLegacy && (
+          <div style={{marginTop: "8px"}}>
+            <div className="status" style={{...WARN_BOX, marginBottom: "10px"}}>ใช้เฉพาะเมื่อไม่พบรายการเบิกเดิมในระบบ — รายการนี้จะเพิ่มยอดคงคลังแต่ไม่ยกเลิกการเบิก ทำให้ยอดในรายงาน บ.ย.ส.2/ร.ย.ส.2 ไม่ตรงกับยอดในคลัง</div>
+            <PatientReturnPanel performedBy={performedBy} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* เชื่อมรายการ "รับคืนยาจากผู้ป่วย" ที่บันทึกไว้แบบเดิม ให้กลายเป็นการยกเลิกการเบิกต้นทาง */
+function LegacyReturnLinker({ performedBy, history, onDone }) {
+  const [returns, setReturns] = useState(null);
+  const [active, setActive] = useState(null);   // รายการรับคืนที่กำลังเชื่อม
+  const [pickId, setPickId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState(null);
+
+  const load = () => {
+    fetch(`${API_URL}?action=getRecentPatientReturns&token=${(window.NARCOTICS_SESSION||{}).token}`)
+      .then(r => r.json()).then(d => setReturns(d.success ? (d.data || []).filter(x => !x.cancelled) : []))
+      .catch(() => setReturns([]));
+  };
+  useEffect(load, []);
+  if (!returns || returns.length === 0) return null;
+
+  const candidates = active ? (history || []).filter(h => {
+    const ht = parseDMYHM(h.timestamp), rt = parseDMYHM(active.timestamp);
+    return String(h.itemCode).trim() === String(active.itemCode).trim() && h.storagePoint === "sub_warehouse"
+      && Number(h.qty) >= Number(active.qty) && (!ht || !rt || ht <= rt);
+  }) : [];
+
+  const submit = async () => {
+    setSaving(true); setStatus(null);
+    try {
+      const res = await fetch(API_URL, { method: "POST", body: JSON.stringify({
+        token: (window.NARCOTICS_SESSION||{}).token, action: "linkPatientReturnToDispense",
+        returnTxId: active.transactionId, dispenseId: pickId, performedBy
+      }) });
+      const data = await res.json();
+      if (data.success) {
+        setStatus({ ok: true, msg: `แปลงเรียบร้อย — ยกเลิกการเบิก ${data.itemName} จำนวน ${data.returnedQty} แล้ว (ยอดคงคลังเท่าเดิม แต่รายการเบิกถูกนำออกจากรายงาน)` });
+        setActive(null); setPickId(""); load(); onDone && onDone();
+      } else setStatus({ ok: false, msg: data.error });
+    } catch (e) { setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + e.message }); }
+    setSaving(false);
+  };
+
+  return (
+    <div className="card" style={{marginTop: "20px", background: "#f8fafc"}}>
+      <h2 style={{marginTop: 0}}>รายการรับคืนยาแบบเดิมที่ยังไม่ได้ยกเลิกการเบิก ({returns.length})</h2>
+      <div className="sub">รายการเหล่านี้บันทึกผ่าน "รับคืนยาจากผู้ป่วย" แบบเดิม ซึ่งเพิ่มยอดคลังแต่รายการเบิกยังอยู่ในรายงาน — กด "เชื่อมกับรายการเบิก" เพื่อแปลงเป็นการยกเลิกการเบิก (ยอดคงคลังไม่เปลี่ยน)</div>
+      <div className="scroll-table" style={{maxHeight: "260px"}}>
+        <table>
+          <thead><tr><th>วันที่รับคืน</th><th>รายการยา</th><th>จำนวน</th><th>Lot</th><th>ผู้บันทึก</th><th>หมายเหตุ</th><th></th></tr></thead>
+          <tbody>
+            {returns.map(r => (
+              <tr key={r.transactionId} style={active && active.transactionId === r.transactionId ? {background: "#e0f2fe"} : {}}>
+                <td>{r.timestamp}</td><td>{r.itemName}</td><td>{r.qty}</td><td>{r.lot || "-"}</td><td>{r.performedBy}</td><td>{r.notes}</td>
+                <td><button style={{padding: "6px 12px", whiteSpace: "nowrap"}} onClick={() => { setActive(r); setPickId(""); setStatus(null); }}>เชื่อมกับรายการเบิก</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {active && (
+        <div style={{marginTop: "12px"}}>
+          <label>เลือกรายการเบิกต้นทางของยาที่รับคืน ({active.itemName} {active.qty} หน่วย, รับคืน {active.timestamp})</label>
+          {!history ? <div className="loading"><span className="spinner"></span> กำลังโหลด...</div> :
+            candidates.length === 0 ? <div className="status err">ไม่พบรายการเบิกจากคลังยาย่อยของยานี้ ก่อนวันที่รับคืน ที่จำนวนเบิก ≥ {active.qty} (ค้นจากประวัติการเบิกล่าสุด 1,500 รายการ)</div> :
+            <select value={pickId} onChange={e => setPickId(e.target.value)}>
+              <option value="">— เลือกรายการเบิก —</option>
+              {candidates.map(h => <option key={h.dispenseId} value={h.dispenseId}>{h.timestamp} · HN {h.patientHN} ({h.patientType}) · เบิก {h.qty} {h.unit} · Lot {lotText(h.lotBreakdown)} · {h.staffName}</option>)}
+            </select>}
+          <div style={{display: "flex", gap: "8px", marginTop: "10px"}}>
+            <button className="danger" disabled={!pickId || saving} onClick={submit}>{saving ? "กำลังบันทึก..." : "ยืนยันแปลงเป็นยกเลิกการเบิก"}</button>
+            <button style={{background: "#e2e8f0", color: "#334155", boxShadow: "none"}} disabled={saving} onClick={() => setActive(null)}>ปิด</button>
+          </div>
+        </div>
+      )}
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+    </div>
+  );
+}
+
+/* ---------------- รับคืนยาจากผู้ป่วย (คลังยาย่อย) ---------------- */
+function PatientReturnPanel({ performedBy }) {
+  const [item, setItem] = useState({ itemCode: "", itemName: "", qty: "", unit: "", maxRate: "", lot: "", expiryDate: "", unitValue: "" });
+  const [notes, setNotes] = useState("");
+  const [status, setStatus] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const update = (k, v) => setItem(prev => ({ ...prev, [k]: v }));
+
+  const submit = async () => {
+    if (!item.itemCode || !item.qty) {
+      setStatus({ ok: false, msg: "กรุณากรอกรหัสยาและจำนวนที่รับคืน" });
+      return;
+    }
+    setLoading(true);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ token: (window.NARCOTICS_SESSION||{}).token,  action: "patientReturnSubWarehouse", item, performedBy, notes })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatus({ ok: true, msg: `รับคืนสำเร็จ — คงเหลือใหม่ในคลังยาย่อย: ${data.newQty}` });
+        setItem({ itemCode: "", itemName: "", qty: "", unit: "", maxRate: "", lot: "", expiryDate: "", unitValue: "" });
+        setNotes("");
+      } else {
+        setStatus({ ok: false, msg: data.error });
+      }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div>
+      <div className="sub">รับคืนยาที่เหลือจากผู้ป่วย เข้าคลังยาย่อยเท่านั้น — ถ้ารหัสยานี้มีอยู่แล้ว จำนวนจะถูกบวกเพิ่ม</div>
+
+      <DrugMasterPicker listId="drugListPatientReturn" onSelect={(d) => {
+        update("itemCode", d.itemCode);
+        update("itemName", d.itemName);
+        update("unit", d.unit || "");
+        update("unitValue", d.unitValue !== "" && d.unitValue !== undefined ? String(d.unitValue) : "");
+      }} />
+
+      <div className="form-row">
+        <div><label>รหัสยา (ItemCode) *</label><input value={item.itemCode} onChange={e => update("itemCode", e.target.value)} /></div>
+        <div><label>ชื่อยา (ItemName)</label><input value={item.itemName} onChange={e => update("itemName", e.target.value)} /></div>
+        <div><label>จำนวนที่รับคืน *</label><input type="number" value={item.qty} onChange={e => update("qty", e.target.value)} /></div>
+        <div><label>หน่วย</label><input value={item.unit} onChange={e => update("unit", e.target.value)} /></div>
+        <div><label>Lot</label><input value={item.lot} onChange={e => update("lot", e.target.value)} /></div>
+        <div><label>วันหมดอายุ (Expire)</label><ExpiryDateField value={item.expiryDate} onChange={v => update("expiryDate", v)} /></div>
+        <div><label>ราคาต่อหน่วย</label><input type="number" value={item.unitValue} onChange={e => update("unitValue", e.target.value)} /></div>
+      </div>
+      <label>หมายเหตุ (เช่น เหตุผลที่คืน / HN ผู้ป่วย)</label>
+      <textarea rows="2" value={notes} onChange={e => setNotes(e.target.value)} />
+      <button style={{marginTop: "16px"}} disabled={loading} onClick={submit}>
+        {loading ? "กำลังบันทึก..." : "บันทึกรับคืนยา"}
+      </button>
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+    </div>
+  );
+}
+
+/* ---------------- แก้ไข/ปรับข้อมูลอิสระ (ทุกคลัง) ---------------- */
+function ManualAdjustPanel({ performedBy }) {
+  const [item, setItem] = useState({
+    itemCode: "", itemName: "", storagePoint: "main_warehouse", currentQty: "",
+    unit: "", maxRate: "", lot: "", expiryDate: "", unitValue: "", totalValue: ""
+  });
+  const [status, setStatus] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const update = (k, v) => setItem(prev => ({ ...prev, [k]: v }));
+
+  const save = async () => {
+    if (!item.itemCode || !item.itemName || item.currentQty === "") {
+      setStatus({ ok: false, msg: "กรุณากรอกรหัสยา ชื่อยา และจำนวนคงเหลือให้ครบ" });
+      return;
+    }
+    setLoading(true);
+    setStatus(null);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ token: (window.NARCOTICS_SESSION||{}).token,  action: "upsertStockItem", item: { ...item, updatedBy: performedBy || "" } })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatus({ ok: true, msg: "บันทึกข้อมูลเรียบร้อย (ตั้งจำนวนคงเหลือใหม่ตามที่กรอก)" });
+      } else {
+        setStatus({ ok: false, msg: data.error });
+      }
+    } catch (err) {
+      setStatus({ ok: false, msg: "เชื่อมต่อไม่สำเร็จ: " + err.message });
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div>
+      <div className="sub">
+        ใช้แก้ไขข้อมูลที่ไม่ถูกต้อง หรือกรอกตั้งต้นข้อมูลได้ทุกคลังอย่างอิสระ —
+        โหมดนี้จะ "ตั้งค่าจำนวนคงเหลือใหม่ทับของเดิม" (ไม่ใช่บวกเพิ่ม) ถ้ารหัสยา+คลังตรงกับรายการเดิม
+      </div>
+
+      <DrugMasterPicker listId="drugListManualAdjust" onSelect={(d) => {
+        update("itemCode", d.itemCode);
+        update("itemName", d.itemName);
+        update("unit", d.unit || "");
+        update("unitValue", d.unitValue !== "" && d.unitValue !== undefined ? String(d.unitValue) : "");
+      }} />
+
+      <div className="form-row">
+        <div><label>รหัสยา (ItemCode) *</label><input value={item.itemCode} onChange={e => update("itemCode", e.target.value)} /></div>
+        <div><label>ชื่อยา (ItemName) *</label><input value={item.itemName} onChange={e => update("itemName", e.target.value)} /></div>
+        <div>
+          <label>คลัง</label>
+          <select value={item.storagePoint} onChange={e => update("storagePoint", e.target.value)}>
+            {STORAGE_POINTS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+          </select>
+        </div>
+        <div><label>จำนวนคงเหลือ *</label><input type="number" value={item.currentQty} onChange={e => update("currentQty", e.target.value)} /></div>
+        <div><label>หน่วย</label><input value={item.unit} onChange={e => update("unit", e.target.value)} /></div>
+        <div><label>Max rate</label><input value={item.maxRate} onChange={e => update("maxRate", e.target.value)} /></div>
+        <div><label>Lot</label><input value={item.lot} onChange={e => update("lot", e.target.value)} /></div>
+        <div><label>วันหมดอายุ (Expire)</label><ExpiryDateField value={item.expiryDate} onChange={v => update("expiryDate", v)} /></div>
+        <div><label>ราคาต่อหน่วย</label><input type="number" value={item.unitValue} onChange={e => update("unitValue", e.target.value)} /></div>
+        <div><label>มูลค่ารวม (เว้นว่างให้คำนวณอัตโนมัติ)</label><input type="number" value={item.totalValue} onChange={e => update("totalValue", e.target.value)} /></div>
+      </div>
+      <button style={{marginTop: "16px"}} disabled={loading} onClick={save}>
+        {loading ? "กำลังบันทึก..." : "บันทึกการแก้ไข"}
+      </button>
+      {status && <div className={`status ${status.ok ? "ok" : "err"}`}>{status.msg}</div>}
+    </div>
+  );
+}
+
+function App() {
+  const [tab, setTab] = useState("view");
+  const session = window.NARCOTICS_SESSION || {};
+  const performedBy = session.displayName;
+
+  const TABS = [
+    { key: "view", label: "ภาพรวมคลังยา (3 จุด)" },
+    { key: "receive", label: "รับยาเข้าคลังยาใหญ่" },
+    { key: "transfer", label: "โอนย้าย (ใหญ่ → ย่อย/ER)" },
+    { key: "transferSubEr", label: "โอนย้าย (ย่อย → ER)" },
+    { key: "stockout", label: "จ่ายออก (หมดอายุ/เสื่อมสภาพ/ยืม)" },
+    { key: "return", label: "ยกเลิกการเบิก / คืนยาที่ผู้ป่วยไม่ได้ใช้" },
+    { key: "adjust", label: "แก้ไข/ปรับข้อมูลอิสระ" }
+  ];
+
+  return (
+    <div className="app">
+      <div className="card">
+        <h1>คลังยาเสพติด/วัตถุออกฤทธิ์ 3 จุด — Stock Ledger</h1>
+        <div className="sub">คลังยาใหญ่ / คลังยาย่อย / ตู้ยาเสพติด ER นอกเวลา</div>
+        <div className="sub" style={{marginTop: "-8px"}}>
+          ผู้ดำเนินการ: <b style={{color: "#0ea5e9"}}>{session.displayName}</b> ({session.username}) — ใช้บัญชีที่เข้าสู่ระบบเป็นผู้บันทึกโดยอัตโนมัติ
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="tab-bar">
+          {TABS.map(t => (
+            <button key={t.key} className={tab === t.key ? "active" : ""} onClick={() => setTab(t.key)}>{t.label}</button>
+          ))}
+        </div>
+
+        {tab === "view" && <ViewAllPanel />}
+        {tab === "receive" && <ReceiveMainPanel performedBy={performedBy} />}
+        {tab === "transfer" && <TransferPanel key="main" performedBy={performedBy} fromPoint="main_warehouse" destinations={["sub_warehouse", "er_cabinet"]} />}
+        {tab === "transferSubEr" && <TransferPanel key="sub" performedBy={performedBy} fromPoint="sub_warehouse" destinations={["er_cabinet"]} />}
+        {tab === "stockout" && <StockOutPanel performedBy={performedBy} />}
+        {tab === "return" && <CancelDispensePanel performedBy={performedBy} />}
+        {tab === "adjust" && <ManualAdjustPanel performedBy={performedBy} />}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
